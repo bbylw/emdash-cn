@@ -1,5 +1,6 @@
 <template>
   <div class="min-h-screen relative">
+    <a href="#main-content" class="skip-link">跳到主要内容</a>
     <div class="noise-overlay" />
     <!-- Ambient glow -->
     <div
@@ -21,7 +22,7 @@
 
     <NavBar />
 
-    <main class="relative z-10">
+    <main id="main-content" tabindex="-1" class="relative z-10 focus:outline-none">
       <RouterView v-slot="{ Component }">
         <Transition name="page" mode="out-in">
           <component :is="Component" />

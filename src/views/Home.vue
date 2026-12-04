@@ -25,7 +25,6 @@
               class="inline-flex items-center gap-2 px-4 py-2 rounded-md text-[13px] font-semibold transition-transform hover:scale-[1.02]"
               style="background: var(--color-accent); color: var(--color-base);">
               快速开始
-              <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><path d="M5 12h14M13 6l6 6-6 6" /></svg>
             </router-link>
             <router-link to="/introduction"
               class="inline-flex items-center gap-2 px-4 py-2 rounded-md text-[13px] font-semibold border border-[var(--color-border)] text-[var(--color-text-primary)] hover:border-[var(--color-accent)] transition-colors">
@@ -239,9 +238,8 @@
               class="inline-flex items-center gap-2 px-5 py-2.5 rounded-md text-[13px] font-semibold transition-transform hover:scale-[1.02]"
               style="background: var(--color-accent); color: var(--color-base);">
               快速开始
-              <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><path d="M5 12h14M13 6l6 6-6 6" /></svg>
             </router-link>
-            <a href="https://github.com/emdash-cms/emdash" target="_blank" rel="noopener"
+            <a href="https://github.com/emdash-cms/emdash" target="_blank" rel="noopener noreferrer"
               class="inline-flex items-center gap-2 px-5 py-2.5 rounded-md text-[13px] font-semibold border border-[var(--color-border)] hover:border-[var(--color-accent)] transition-colors">
               查看源码
             </a>
