@@ -38,6 +38,17 @@ function copyCode() {
   })
 }
 
+function replaceText(
+  html: string,
+  regex: RegExp,
+  replacement: string,
+): string {
+  return html
+    .split(/(<span[^>]*>|<\/span>)/g)
+    .map((part) => (part.startsWith('<span') || part === '</span>' ? part : part.replace(regex, replacement)))
+    .join('')
+}
+
 function highlightCode(code: string, lang: string): string {
   const escaped = code
     .replace(/&/g, '&amp;')
@@ -61,27 +72,27 @@ function highlightCode(code: string, lang: string): string {
   if (lang === 'typescript' || lang === 'ts' || lang === 'javascript' || lang === 'js') {
     let result = escaped
     result = result.replace(/(\/\/.*$)/gm, '<span class="tok-comment">$1</span>')
-    result = result.replace(/(["'`])((?:\\.|(?!\1).)*)\1/g, '<span class="tok-string">$1$2$1</span>')
-    result = result.replace(/\b(import|export|from|default|const|let|var|function|async|await|return|if|else|for|while|class|extends|interface|type|enum|new|typeof|void|satisfies|as|in|of|try|catch|throw|true|false|null|undefined)\b/g, '<span class="tok-keyword">$1</span>')
-    result = result.replace(/\b([a-zA-Z_$][a-zA-Z0-9_$]*)\s*\(/g, '<span class="tok-func">$1</span>(')
-    result = result.replace(/\b(\d+\.?\d*)\b/g, '<span class="tok-number">$1</span>')
+    result = replaceText(result, /(["'`])((?:\\.|(?!\1).)*)\1/g, '<span class="tok-string">$1$2$1</span>')
+    result = replaceText(result, /\b(import|export|from|default|const|let|var|function|async|await|return|if|else|for|while|class|extends|interface|type|enum|new|typeof|void|satisfies|as|in|of|try|catch|throw|true|false|null|undefined)\b/g, '<span class="tok-keyword">$1</span>')
+    result = replaceText(result, /\b([a-zA-Z_$][a-zA-Z0-9_$]*)\s*\(/g, '<span class="tok-func">$1</span>(')
+    result = replaceText(result, /\b(\d+\.?\d*)\b/g, '<span class="tok-number">$1</span>')
     return result
   }
 
   if (lang === 'json') {
     let result = escaped
-    result = result.replace(/(["'])([^"']*)\1(\s*:)/g, '<span class="tok-attr">$1$2$1</span>$3')
-    result = result.replace(/:\s*(["'])([^"']*)\1/g, ': <span class="tok-string">$1$2$1</span>')
-    result = result.replace(/\b(true|false|null)\b/g, '<span class="tok-keyword">$1</span>')
-    result = result.replace(/\b(\d+\.?\d*)\b/g, '<span class="tok-number">$1</span>')
+    result = replaceText(result, /(["'])([^"']*)\1(\s*:)/g, '<span class="tok-attr">$1$2$1</span>$3')
+    result = replaceText(result, /:\s*(["'])([^"']*)\1/g, ': <span class="tok-string">$1$2$1</span>')
+    result = replaceText(result, /\b(true|false|null)\b/g, '<span class="tok-keyword">$1</span>')
+    result = replaceText(result, /\b(\d+\.?\d*)\b/g, '<span class="tok-number">$1</span>')
     return result
   }
 
   if (lang === 'astro' || lang === 'html') {
     let result = escaped
-    result = result.replace(/(&lt;\/?)([a-zA-Z][a-zA-Z0-9-]*)/g, '$1<span class="tok-tag">$2</span>')
-    result = result.replace(/([a-zA-Z-]+)=(&quot;|")/g, '<span class="tok-attr">$1</span>=$2')
-    result = result.replace(/(\{\{|\}\}|\{|\})/g, '<span class="tok-punct">$1</span>')
+    result = replaceText(result, /(&lt;\/?)([a-zA-Z][a-zA-Z0-9-]*)/g, '$1<span class="tok-tag">$2</span>')
+    result = replaceText(result, /([a-zA-Z-]+)=(&quot;|")/g, '<span class="tok-attr">$1</span>=$2')
+    result = replaceText(result, /(\{\{|\}\}|\{|\})/g, '<span class="tok-punct">$1</span>')
     return result
   }
 

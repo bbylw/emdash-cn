@@ -81,7 +81,7 @@
       </div>
 
       <div v-reveal="3">
-        <h3 class="font-display font-bold text-base mb-3">字段类型（16 种）</h3>
+        <h3 class="font-display font-bold text-base mb-3">字段类型（17 种）</h3>
         <div class="overflow-x-auto rounded-lg border border-[var(--color-border-soft)]">
           <table class="w-full text-[13px]">
             <thead>
@@ -134,7 +134,7 @@
       </div>
       <div v-reveal="2">
         <h3 class="font-display font-bold text-base mb-3">Seed 文件</h3>
-        <TerminalWindow title=".emdash/seed.json" lang="json" :code="seedCode" />
+        <TerminalWindow title="seed/seed.json" lang="json" :code="seedCode" />
       </div>
     </section>
 
@@ -195,7 +195,7 @@
             <p class="text-[var(--color-text-secondary)] text-sm">了解沙箱化插件和原生插件的区别。</p>
           </div>
           <router-link to="/plugins" class="inline-flex items-center gap-2 px-4 py-2 rounded-md text-[13px] font-semibold" style="background: var(--color-accent); color: var(--color-base);">
-            插件系统 →
+            插件系统
           </router-link>
         </div>
       </div>
@@ -212,7 +212,7 @@ import EmDashDivider from '@/components/EmDashDivider.vue'
 const archItems = [
   { title: '你的内容模型', desc: '在后台面板或用 CLI 定义集合和字段，随时可变。可导出为 JSON seed 文件用于版本控制。' },
   { title: '内容是实时的', desc: '通过 Astro Live Collections 在运行时提供。编辑器保存后即时可见。' },
-  { title: '用插件扩展', desc: '原生插件在主机环境中运行，沙箱化插件在隔离运行时中运行，具有基于能力的权限。' },
+  { title: '用插件扩展', desc: '原生插件在主机进程中运行，沙箱化插件在隔离运行时中运行（Cloudflare 用 Dynamic Worker，Node.js 用 workerd），具有基于能力的权限。' },
 ]
 
 const collectionProps = [
@@ -221,14 +221,18 @@ const collectionProps = [
   { prop: 'labelSingular', desc: '单数形式（如 "文章"）' },
   { prop: 'description', desc: '可选的编辑器描述' },
   { prop: 'icon', desc: '后台侧边栏的 Lucide 图标名称' },
-  { prop: 'supports', desc: '功能：drafts, revisions, preview, scheduling, search, seo' },
+  { prop: 'supports', desc: '功能：drafts, revisions, preview, search, seo, no-scheduling' },
 ]
 
 const collectionFeatures = [
   { name: 'drafts', desc: '草稿/发布工作流' },
   { name: 'revisions', desc: '版本快照追踪' },
   { name: 'preview', desc: '草稿预览 URL' },
-  { name: 'scheduling', desc: '定时发布' },
+  { name: 'scheduling', desc: '默认开启；用 no-scheduling 关闭' },
+  { name: 'search', desc: '为可搜索字段建立全文索引' },
+  { name: 'seo', desc: '标题、描述、图片元数据与 sitemap' },
+  { name: 'comments', desc: '按集合启用评论与审核' },
+  { name: 'edit locking', desc: '单编辑器模式下的条目编辑锁' },
 ]
 
 const fieldTypes = [
@@ -248,6 +252,7 @@ const fieldTypes = [
   { type: 'json', col: 'JSON', desc: '任意 JSON 数据' },
   { type: 'url', col: 'TEXT', desc: 'URL 值' },
   { type: 'repeater', col: 'JSON', desc: '重复字段组' },
+  { type: 'blocks', col: 'JSON', desc: '类型化页面区块组合' },
 ]
 
 const systemFields = [
@@ -258,6 +263,7 @@ const systemFields = [
   { field: 'created_at', purpose: '创建时间戳' },
   { field: 'updated_at', purpose: '更新时间戳' },
   { field: 'published_at', purpose: '发布时间戳' },
+  { field: 'locale', purpose: '条目所属语言' },
   { field: 'version', purpose: '每次保存递增' },
 ]
 
@@ -284,17 +290,17 @@ const seedCode = `{
 }`
 
 const adminScreens = [
-  { path: '/', screen: '仪表盘' },
-  { path: '/content/:collection', screen: '内容列表' },
-  { path: '/content/:collection/:id', screen: '内容编辑器' },
-  { path: '/content/:collection/new', screen: '新建条目' },
-  { path: '/media', screen: '媒体库' },
-  { path: '/content-types', screen: 'Schema 构建器' },
-  { path: '/menus', screen: '导航菜单' },
-  { path: '/widgets', screen: '小组件区域' },
-  { path: '/taxonomies', screen: '分类和标签' },
-  { path: '/settings', screen: '站点设置' },
-  { path: '/plugins/:pluginId/*', screen: '插件页面' },
+  { path: '仪表盘', screen: '站点与插件小组件' },
+  { path: '内容集合', screen: '列表、创建、编辑、发布、移入回收站' },
+  { path: '集合分组', screen: '可折叠的集合文件夹' },
+  { path: '媒体', screen: '上传、搜索、替换与删除文件' },
+  { path: '分类法与署名', screen: '组织内容、管理作者与致谢' },
+  { path: '菜单与小组件区域', screen: '导航与编辑器可控区域' },
+  { path: '评论', screen: '审核评论' },
+  { path: 'Content Types', screen: '集合与字段的 Schema 构建器' },
+  { path: '插件', screen: '安装、配置并打开插件页面' },
+  { path: '重定向', screen: '重定向规则与 404 日志' },
+  { path: '设置', screen: '站点、认证、备份、邮件、搜索等' },
 ]
 
 const roles = [
@@ -307,12 +313,12 @@ const roles = [
 
 const mediaFeatures = [
   '网格和列表视图',
+  '媒体文件夹',
   '按类型和日期搜索和筛选',
-  '拖放上传',
+  '拖放上传与直接分片上传',
   '带元数据的图片预览',
-  '批量选择和删除',
-  '上传直接从浏览器到存储后端',
-  '大文件不受请求大小限制',
+  '替换图片与编辑元数据',
+  '查看媒体使用情况',
   '签名 URL 访问',
 ]
 </script>

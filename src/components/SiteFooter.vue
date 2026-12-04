@@ -9,7 +9,7 @@
             <span class="font-display font-semibold text-base">EmDash</span>
           </div>
           <p class="text-sm text-[var(--color-text-muted)] leading-relaxed max-w-xs">
-            基于 Astro 和 Cloudflare 构建的全栈 TypeScript CMS。沙箱化插件，结构化内容，随处可运行。
+            基于 Astro 构建的全栈 TypeScript CMS。沙箱化插件，结构化内容，随处可运行。
           </p>
         </div>
 
@@ -37,7 +37,7 @@
 
       <div class="hairline pt-6 flex flex-col sm:flex-row items-center justify-between gap-3">
         <p class="text-[11px] font-mono text-[var(--color-text-muted)]">
-          EmDash 处于 Beta 预览阶段
+          EmDash 已稳定并可用于生产环境
         </p>
         <div class="flex items-center gap-3 text-[11px] font-mono text-[var(--color-text-muted)]">
           <span>MIT</span>
@@ -54,6 +54,7 @@ const linkGroups = [
   {
     title: '文档',
     links: [
+      { label: '文档', href: '/docs', external: false },
       { label: '介绍', href: '/introduction', external: false },
       { label: '快速开始', href: '/getting-started', external: false },
       { label: '核心概念', href: '/concepts', external: false },

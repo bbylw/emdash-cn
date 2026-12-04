@@ -37,7 +37,7 @@
       <SectionHeading eyebrow="创建项目" title="一键创建 EmDash 站点" v-reveal="0" />
       <div class="flex gap-2 mb-4" v-reveal="1">
         <button
-          v-for="pm in ['npm', 'pnpm', 'yarn']"
+          v-for="pm in ['npm', 'pnpm', 'yarn', 'bun']"
           :key="pm"
           class="px-3 py-1 text-[11px] font-mono rounded transition-colors"
           :class="activePM === pm ? 'bg-[var(--color-elevated)] text-[var(--color-accent)] border border-[var(--color-accent)]' : 'text-[var(--color-text-muted)] hover:text-[var(--color-text-primary)] border border-transparent'"
@@ -175,7 +175,7 @@
         <TerminalWindow title="Terminal" lang="bash" :code="typeGenCode" />
       </div>
       <p class="text-[13px] text-[var(--color-text-secondary)] mt-3" v-reveal="2">
-        这将创建 <code class="text-[var(--color-accent)] font-mono">.emdash/types.ts</code>，包含所有集合的接口。
+        本地开发时，集成会自动生成并刷新 <code class="text-[var(--color-accent)] font-mono">emdash-env.d.ts</code>；对远程实例运行 <code class="text-[var(--color-accent)] font-mono">emdash types</code> 会写入 <code class="text-[var(--color-accent)] font-mono">.emdash/types.ts</code>。
       </p>
     </section>
 
@@ -186,7 +186,7 @@
         <SpotlightCard v-for="(step, i) in nextSteps" :key="step.title" v-reveal="i">          <h3 class="font-display font-semibold text-sm mb-1.5">{{ step.title }}</h3>
           <p class="text-[13px] text-[var(--color-text-secondary)] mb-2.5">{{ step.desc }}</p>
           <router-link :to="step.to" class="text-[11px] font-mono text-[var(--color-accent)] link-anim inline-flex items-center gap-1">
-            前往 →
+            前往
           </router-link>
         </SpotlightCard>
       </div>
@@ -207,59 +207,66 @@ const pmCommands: Record<string, string> = {
   npm: 'npm create emdash@latest',
   pnpm: 'pnpm create emdash@latest',
   yarn: 'yarn create emdash',
+  bun: 'bun create emdash@latest',
 }
 watch(activePM, (val) => { createCmd.value = pmCommands[val] })
 
 const prerequisites = [
-  { icon: '01', title: 'Node.js v22.12.0+', desc: '需要 v22.12.0 或更高版本' },
-  { icon: '02', title: 'npm / pnpm / yarn', desc: '任选一个你偏好的包管理器' },
+  { icon: '01', title: 'Node.js v22.23.4+', desc: '需要 v22.23.4 或更高版本' },
+  { icon: '02', title: 'npm / pnpm / yarn / bun', desc: '任选一个你偏好的包管理器' },
   { icon: '03', title: '代码编辑器', desc: '推荐使用 VS Code 以获得最佳体验' },
 ]
 
 const devSteps = [
-  { title: 'cd my-emdash-site', cmd: 'cd my-emdash-site' },
-  { title: 'npm install', cmd: 'npm install' },
-  { title: 'npm run dev', cmd: 'npm run dev' },
+  { title: '进入项目目录', cmd: 'cd my-emdash-site' },
+  { title: '启动开发服务器', cmd: 'npm run dev' },
 ]
 
 const setupSteps = [
-  { title: '导航到 http://localhost:4321/_emdash/admin' },
-  { title: '输入站点信息', desc: '站点标题、标语、管理员邮箱' },
-  { title: '点击 Create Site 注册 Passkey' },
-  { title: '浏览器提示创建 Passkey', desc: '使用 Touch ID、Face ID、Windows Hello 或安全密钥' },
+  { title: '导航到 http://localhost:4321/_emdash/admin/' },
+  { title: '输入站点标题与标语', desc: '保留“包含示例内容”，以带入模板的欢迎文章与关于页面' },
+  { title: '输入管理员邮箱与姓名' },
+  { title: '点击 Create Site 注册 Passkey', desc: '使用 Touch ID、Face ID、Windows Hello 或安全密钥' },
 ]
 
 const postSteps = [
-  { title: '在后台侧边栏点击 Posts 下方的 Posts' },
-  { title: '点击 New Post' },
-  { title: '输入标题并使用富文本编辑器编写内容' },
-  { title: '将状态设为 Published 并点击 Save' },
-  { title: '访问站点首页，文章立即可见' },
+  { title: '在后台侧边栏打开 Posts，再打开 Welcome 文章' },
+  { title: '把标题改为 Hello from EmDash，然后点击 Save' },
+  { title: '点击 Publish changes，让草稿成为访客可见的版本' },
+  { title: '打开 http://localhost:4321/，首页会列出 Hello from EmDash' },
 ]
 
 const projectStructure = `my-emdash-site/
 ├── astro.config.mjs          # Astro + EmDash 配置
+├── seed/
+│   └── seed.json             # 集合、字段与示例内容
 ├── src/
 │   ├── live.config.ts        # Live Collections 配置
 │   ├── pages/
 │   │   ├── index.astro       # 首页
+│   │   ├── [slug].astro      # 页面
 │   │   └── posts/
-│   │       └── [...slug].astro  # 动态文章页面
+│   │       ├── index.astro   # 文章列表
+│   │       └── [slug].astro  # 动态文章页面
 │   ├── layouts/
 │   │   └── Base.astro        # 基础布局
 │   └── components/           # 你的 Astro 组件
-├── .emdash/
-│   ├── seed.json             # 模板种子文件
-│   └── types.ts              # 生成的 TypeScript 类型
+├── emdash-env.d.ts           # 自动生成的查询类型
+├── .env                      # 脚手架生成的加密密钥
 └── package.json`
 
 const astroConfigCode = [
   'imp' + 'ort { defineConfig } from "astro/config";',
+  'imp' + 'ort node from "@astrojs/node";',
+  'imp' + 'ort react from "@astrojs/react";',
   'imp' + 'ort emdash, { local } from "emdash/astro";',
   'imp' + 'ort { sqlite } from "emdash/db";',
   '',
   'export default defineConfig({',
+  '  output: "server",',
+  '  adapter: node({ mode: "standalone" }),',
   '  integrations: [',
+  '    react(), // 后台面板是 React 应用',
   '    emdash({',
   '      database: sqlite({ url: "file:./data.db" }),',
   '      storage: local({',
@@ -282,27 +289,30 @@ const liveConfigCode = [
   '};',
 ].join('\n')
 
-const envCode = `# 生成加密密钥
-npx emdash secrets generate
+const envCode = `# 脚手架会把生成的密钥写入 .env（已被 git 忽略）
+EMDASH_ENCRYPTION_KEY=emdash_enc_v1_...
 
-# 设置环境变量
-EMDASH_ENCRYPTION_KEY=emdash_enc_v1_...`
+# 也可以手动生成新密钥
+npx emdash secrets generate`
 
 const queryCollectionCode = [
   '---',
   'imp' + 'ort { getEmDashCollection } from "emdash";',
   'imp' + 'ort Base from "../layouts/Base.astro";',
   '',
-  'const { entries: posts } = await getEmDashCollection("posts");',
+  'const { entries: posts, cacheHint } = await getEmDashCollection("posts", {',
+  '  orderBy: { published_at: "desc" },',
+  '  limit: 10,',
+  '});',
+  '',
+  'if (Astro.cache?.enabled) Astro.cache.set(cacheHint);',
   '---',
   '',
   '<Base title="Home">',
   '  <h1>Latest Posts</h1>',
   '  <ul>',
   '    {posts.map((post) => (',
-  '      <li>',
-  '        <a href={`/posts/${post.slug}`}>{post.data.title}</a>',
-  '      </li>',
+  '      <li><a href={`/posts/${post.slug}`}>{post.data.title}</a></li>',
   '    ))}',
   '  </ul>',
   '</Base>',
@@ -310,20 +320,21 @@ const queryCollectionCode = [
 
 const queryEntryCode = [
   '---',
-  'imp' + 'ort { getEmDashEntry } from "emdash";',
+  'imp' + 'ort { getEmDashEntry, decodeSlug } from "emdash";',
   '',
-  'const { slug } = Astro.params;',
-  'const { entry: post } = await getEmDashEntry("posts", slug);',
+  'const slug = decodeSlug(Astro.params.slug);',
+  'if (!slug) return Astro.rewrite("/404");',
   '',
-  'if (!post) {',
-  '  return Astro.redirect("/404");',
-  '}',
+  'const { entry: post, error } = await getEmDashEntry("posts", slug);',
+  'if (error) throw error;',
+  'if (!post) return Astro.rewrite("/404");',
   '---',
   '',
   '<h1>{post.data.title}</h1>',
 ].join('\n')
 
-const typeGenCode = `# 从数据库 schema 生成 TypeScript 类型
+const typeGenCode = `# 本地开发时自动生成 emdash-env.d.ts
+# 从远程实例生成类型
 npx emdash types`
 
 const nextSteps = [

@@ -20,11 +20,11 @@
         <div class="lg:col-span-4" v-reveal="3">
           <div class="surface p-5 space-y-2.5 text-[13px]">
             <div class="eyebrow mb-2">元数据</div>
-            <div class="flex justify-between"><span class="text-[var(--color-text-muted)]">框架</span><span>Astro 6</span></div>
+            <div class="flex justify-between"><span class="text-[var(--color-text-muted)]">框架</span><span>Astro 7</span></div>
             <div class="flex justify-between"><span class="text-[var(--color-text-muted)]">语言</span><span>TypeScript</span></div>
             <div class="flex justify-between"><span class="text-[var(--color-text-muted)]">数据库</span><span>SQLite / D1 / PG</span></div>
             <div class="flex justify-between"><span class="text-[var(--color-text-muted)]">存储</span><span>R2 / S3 / 本地</span></div>
-            <div class="flex justify-between"><span class="text-[var(--color-text-muted)]">状态</span><span class="text-[var(--color-accent)]">Beta</span></div>
+            <div class="flex justify-between"><span class="text-[var(--color-text-muted)]">状态</span><span class="text-[var(--color-accent)]">稳定</span></div>
             <div class="flex justify-between"><span class="text-[var(--color-text-muted)]">许可</span><span>MIT</span></div>
           </div>
         </div>
@@ -161,7 +161,7 @@ import EmDashDivider from '@/components/EmDashDivider.vue'
 const whatIs = [
   { title: '可视化内容建模', desc: '从后台 UI 定义和修改集合与字段，更改即时生效。' },
   { title: 'Live Collections', desc: '内容在运行时提供，编辑器保存后即时可见，无需重新构建。' },
-  { title: '插件系统', desc: '受 WordPress 启发的钩子、存储、设置项和后台 UI 扩展。' },
+  { title: '插件系统', desc: '受 WordPress 启发的钩子、存储、设置项和后台 UI 扩展，可在沙箱中隔离运行。' },
   { title: '云可移植', desc: '在 Cloudflare 或 Node.js 上运行，支持 SQLite、libSQL、PostgreSQL 和任何 S3 兼容存储。' },
 ]
 
@@ -180,10 +180,12 @@ const audience = [
 
 const coreConcepts = [
   { term: 'Collections', desc: '在数据库中定义的内容类型（文章、页面、产品等）。' },
-  { term: 'Fields', desc: '集合的属性（标题、内容、价格等）。' },
+  { term: 'Fields', desc: '集合的属性（标题、内容、价格等），共 17 种类型。' },
   { term: 'Taxonomies', desc: '分类系统（分类、标签、自定义分类法）。' },
+  { term: 'Bylines', desc: '可复用的署名档案，用于展示作者信息与致谢。' },
   { term: 'Menus', desc: '可后台编辑的导航结构。' },
   { term: 'Widget Areas', desc: '可配置的内容区域，用于侧边栏和页脚。' },
+  { term: 'Redirects', desc: '可管理的重定向规则，以及 404 日志。' },
   { term: 'Plugins', desc: '通过钩子、存储和 UI 添加功能的扩展。' },
 ]
 </script>

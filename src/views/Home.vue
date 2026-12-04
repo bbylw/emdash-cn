@@ -10,7 +10,7 @@
         <div class="lg:col-span-7 relative z-10">
           <div class="flex items-center gap-2 mb-5" v-reveal="0">
             <span class="w-1.5 h-1.5 rounded-full bg-[var(--color-brand)]" style="animation: pulse 2s ease-in-out infinite;"></span>
-            <span class="eyebrow">Beta · 基于 Astro + Cloudflare</span>
+            <span class="eyebrow">稳定版 · 基于 Astro</span>
           </div>
           <h1 class="font-display font-bold text-[2.5rem] sm:text-5xl lg:text-[3.75rem] tracking-tight leading-[1.02] mb-5" v-reveal="1">
             WordPress 的理念，<br />
@@ -18,7 +18,7 @@
             的实现。
           </h1>
           <p class="text-base text-[var(--color-text-secondary)] leading-relaxed max-w-lg mb-7" v-reveal="2">
-            EmDash 是一个 Astro 原生的内容管理系统。它汲取了 WordPress 可扩展性、后台管理体验、插件生态的核心理念，并在 serverless、类型安全的基础上重新构建。插件运行在沙箱化的 Worker 隔离环境中，彻底解决了安全难题。
+            EmDash 是一个 Astro 原生的内容管理系统。它汲取了 WordPress 可扩展性、后台管理体验、插件生态的核心理念，并在 serverless、类型安全的基础上重新构建。插件运行在沙箱化的隔离环境中，彻底解决了安全难题。
           </p>
           <div class="flex flex-wrap items-center gap-3 mb-8" v-reveal="3">
             <router-link to="/getting-started"
@@ -48,15 +48,15 @@
           />
           <div class="grid grid-cols-3 gap-2">
             <div class="surface p-3 text-center">
-              <div class="font-mono font-bold text-xl text-[var(--color-brand)]">16</div>
+              <div class="font-mono font-bold text-xl text-[var(--color-brand)]">17</div>
               <div class="text-[10px] text-[var(--color-text-muted)] mt-0.5">字段类型</div>
             </div>
             <div class="surface p-3 text-center">
-              <div class="font-mono font-bold text-xl text-[var(--color-accent)]">4</div>
+              <div class="font-mono font-bold text-xl text-[var(--color-accent)]">6</div>
               <div class="text-[10px] text-[var(--color-text-muted)] mt-0.5">数据库选项</div>
             </div>
             <div class="surface p-3 text-center">
-              <div class="font-mono font-bold text-xl text-[var(--color-violet)]">19</div>
+              <div class="font-mono font-bold text-xl text-[var(--color-violet)]">30</div>
               <div class="text-[10px] text-[var(--color-text-muted)] mt-0.5">钩子事件</div>
             </div>
           </div>
@@ -83,7 +83,7 @@
             <h3 class="font-display font-bold text-base">沙箱化插件</h3>
           </div>
           <p class="text-[13px] text-[var(--color-text-secondary)] leading-relaxed mb-4">
-            WordPress 插件对数据库、文件系统和用户数据拥有完全访问权限。一个存在漏洞的插件就可能让整个站点沦陷。EmDash 插件通过 Dynamic Worker Loaders 运行在隔离的 Worker 沙箱中，每个插件都带有声明式的能力清单 — 请求了 <code class="text-[var(--color-brand)] font-mono text-xs">read:content</code> 和 <code class="text-[var(--color-brand)] font-mono text-xs">email:send</code> 的插件，就只能做这两件事。
+            WordPress 插件对数据库、文件系统和用户数据拥有完全访问权限。一个存在漏洞的插件就可能让整个站点沦陷。EmDash 插件运行在隔离的沙箱中（Cloudflare 上为 Dynamic Worker，Node.js 上为 `workerd` 子进程），每个插件都带有声明式的能力清单 — 请求了 <code class="text-[var(--color-brand)] font-mono text-xs">content:read</code> 和 <code class="text-[var(--color-brand)] font-mono text-xs">email:send</code> 的插件，就只能做这两件事。
           </p>
           <TerminalWindow title="plugin.ts" lang="typescript" :code="pluginCode" />
         </SpotlightCard>
@@ -106,7 +106,7 @@
             <h3 class="font-display font-semibold text-sm">为 Agent 而生</h3>
           </div>
           <p class="text-[13px] text-[var(--color-text-secondary)] leading-relaxed">
-            内置 Agent 技能文件、CLI 工具和 MCP server，让 Claude、ChatGPT 等 AI 工具能直接与你的站点交互。
+            发布 Agent 技能、CLI 工具和 MCP server，让 Claude、ChatGPT 等 AI 工具能直接与你的站点交互。
           </p>
         </SpotlightCard>
 
@@ -140,12 +140,13 @@
     <section class="px-4 sm:px-6 lg:px-8 py-16 max-w-[1400px] mx-auto">
       <SectionHeading
         eyebrow="模板"
-        title="三款入门模板"
+        title="四款入门模板"
         description="选择最适合你场景的起点，一键创建项目。"
         v-reveal="0"
       />
-      <div class="grid grid-cols-1 md:grid-cols-3 gap-3">
-        <SpotlightCard v-for="(tpl, i) in templates" :key="tpl.name" v-reveal="i">          <div class="aspect-[5/3] rounded-md mb-3 flex items-center justify-center border border-[var(--color-border-soft)]" :style="{ background: tpl.bg }">
+      <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-3">
+        <SpotlightCard v-for="(tpl, i) in templates" :key="tpl.name" v-reveal="i">
+          <div class="aspect-[5/3] rounded-md mb-3 flex items-center justify-center border border-[var(--color-border-soft)]" :style="{ background: tpl.bg }">
             <span class="font-display font-bold text-2xl" :style="{ color: tpl.fg }">{{ tpl.name }}</span>
           </div>
           <h3 class="font-display font-semibold text-sm mb-1.5">{{ tpl.title }}</h3>
@@ -279,7 +280,7 @@ const pluginCode = [
   'export default () =>',
   '  definePlugin({',
   '    id: "notify-on-publish",',
-  '    capabilities: ["read:content", "email:send"],',
+  '    capabilities: ["content:read", "email:send"],',
   '    hooks: {',
   '      "content:afterSave": async (event, ctx) => {',
   '        if (event.content.status !== "published") return;',
@@ -294,6 +295,14 @@ const pluginCode = [
 
 const templates = [
   {
+    name: 'Starter',
+    title: '入门',
+    desc: '通用起点，内置文章与页面，适合大多数站点。',
+    bg: 'linear-gradient(135deg, #161310 0%, #181c1a 100%)',
+    fg: '#4ecca2',
+    features: ['文章与页面', '示例内容', '类型安全查询', '响应式图片'],
+  },
+  {
     name: 'Blog',
     title: '博客',
     desc: '经典博客，带有侧边栏小组件、搜索和 RSS。',
@@ -304,10 +313,10 @@ const templates = [
   {
     name: 'Marketing',
     title: '营销',
-    desc: '专注转化的着陆页，带有定价与联系表单。',
+    desc: '以照片为主、由模块化区块搭建的着陆页。',
     bg: 'linear-gradient(135deg, #161310 0%, #2a2014 100%)',
     fg: '#d4a843',
-    features: ['CTA 主视觉', '功能网格', '定价卡片', '联系表单'],
+    features: ['照片主视觉与 CTA', 'Logo 墙与数据区块', '文本与照片区块', '定价与 FAQ'],
   },
   {
     name: 'Portfolio',
@@ -332,7 +341,7 @@ const layers = [
   { layer: '数据库', cloudflare: 'D1', compat: 'SQLite、Turso、PostgreSQL', color: '#4ecca2' },
   { layer: '存储', cloudflare: 'R2', compat: 'AWS S3、本地文件系统', color: '#d4a843' },
   { layer: '会话', cloudflare: 'KV', compat: 'Redis、基于文件', color: '#9d8bc4' },
-  { layer: '插件', cloudflare: 'Worker 隔离环境', compat: '进程内（安全模式）', color: '#e8826b' },
+  { layer: '插件', cloudflare: 'Worker 隔离环境', compat: '`workerd` 子进程（Node.js）', color: '#e8826b' },
 ]
 </script>
 

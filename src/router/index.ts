@@ -22,6 +22,12 @@ const router = createRouter({
       meta: { title: '快速开始 — EmDash' },
     },
     {
+      path: '/docs/:slug(.*)*',
+      name: 'docs',
+      component: () => import('@/views/Docs.vue'),
+      meta: { title: '文档 — EmDash' },
+    },
+    {
       path: '/concepts',
       name: 'concepts',
       component: () => import('@/views/Concepts.vue'),

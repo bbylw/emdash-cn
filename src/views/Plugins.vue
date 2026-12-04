@@ -10,7 +10,7 @@
         <span class="text-[var(--color-accent)]">扩展 EmDash</span>
       </h1>
       <p class="text-base text-[var(--color-text-secondary)] leading-relaxed max-w-xl" v-reveal="2">
-        插件可以响应内容生命周期事件、存储自己的数据、向管理员暴露设置项、在后台面板中添加页面、以及提供 API 路由。在 Cloudflare 上通过 Dynamic Worker Loaders 实现沙箱化执行。
+        插件可以响应内容生命周期事件、存储自己的数据、向管理员暴露设置项、在后台面板中添加页面、以及提供 API 路由。沙箱化插件通过可配置的 sandbox runner 隔离执行：Cloudflare 上使用 Dynamic Worker，Node.js 上使用 workerd 子进程。
       </p>
     </section>
 
@@ -43,7 +43,7 @@
           </div>
           <h3 class="font-display font-bold text-base mb-2">沙箱化插件</h3>
           <p class="text-[13px] text-[var(--color-text-secondary)] leading-relaxed mb-4">
-            在可配置的沙箱运行器管理的隔离运行时中运行。可以从市场一键安装，受能力和资源强制约束，只能访问声明的 API。
+            在可配置的沙箱运行器管理的隔离运行时中运行。可以从插件注册表一键安装，受能力和资源强制约束，只能访问声明的 API。
           </p>
           <ul class="space-y-1.5">
             <li v-for="f in sandboxFeatures" :key="f" class="flex items-center gap-2 text-[13px] text-[var(--color-text-secondary)]">
@@ -57,7 +57,7 @@
           </div>
           <h3 class="font-display font-bold text-base mb-2">原生插件</h3>
           <p class="text-[13px] text-[var(--color-text-secondary)] leading-relaxed mb-4">
-            在与 Astro 站点相同的进程中运行。拥有对运行时的完全访问权限，可以提供 React 后台页面和 Portable Text 渲染组件。
+            在与 Astro 站点相同的进程中运行。拥有对运行时的完全访问权限，可以提供 React 后台页面、Portable Text 渲染组件和页面片段 (HTML)。
           </p>
           <ul class="space-y-1.5">
             <li v-for="f in nativeFeatures" :key="f" class="flex items-center gap-2 text-[13px] text-[var(--color-text-secondary)]">
@@ -164,7 +164,7 @@
             <p class="text-[var(--color-text-secondary)] text-sm">了解如何在 Cloudflare 或 Node.js 上部署你的 EmDash 站点。</p>
           </div>
           <router-link to="/deployment" class="inline-flex items-center gap-2 px-4 py-2 rounded-md text-[13px] font-semibold" style="background: var(--color-accent); color: var(--color-base);">
-            部署指南 →
+            部署指南
           </router-link>
         </div>
       </div>
@@ -188,11 +188,11 @@ const capabilities = [
 ]
 
 const sandboxFeatures = [
-  '从市场一键安装',
+  '从插件注册表一键安装',
   '受能力和资源强制约束',
   '只能访问声明的 API',
-  '在隔离的 Worker 沙箱中运行',
-  '声明式能力清单',
+  'Cloudflare 上运行于 Dynamic Worker',
+  'Node.js 上运行于 workerd 子进程',
   '推荐用于第三方插件',
 ]
 
@@ -291,8 +291,11 @@ const hookGroups = [
       { name: 'content:afterSave', desc: '保存后副作用' },
       { name: 'content:beforeDelete', desc: '删除前可取消' },
       { name: 'content:afterDelete', desc: '删除后清理' },
-      { name: 'content:afterRestore', desc: '恢复后' },
+      { name: 'content:beforePublish', desc: '发布前可取消' },
+      { name: 'content:afterPublish', desc: '发布后' },
+      { name: 'content:beforeSchedule', desc: '定时前可取消' },
       { name: 'content:afterSchedule', desc: '定时发布后' },
+      { name: 'content:afterRestore', desc: '恢复后' },
     ],
   },
   {
@@ -314,8 +317,9 @@ const hookGroups = [
       { name: 'email:deliver', desc: '投递邮件（独占）' },
       { name: 'comment:beforeCreate', desc: '评论存储前可取消' },
       { name: 'comment:moderate', desc: '评论审核（独占）' },
+      { name: 'byline:afterSave', desc: '署名保存后' },
       { name: 'page:metadata', desc: '渲染页面 head 时贡献标签' },
-      { name: 'page:fragments', desc: '渲染页面 body 时注入脚本' },
+      { name: 'page:fragments', desc: '渲染页面 body 时注入脚本（仅原生）' },
     ],
   },
 ]
@@ -358,6 +362,6 @@ const ctxProps = [
   { prop: 'ctx.log', desc: '结构化日志器：info, warn, error' },
   { prop: 'ctx.http', desc: 'HTTP 客户端（需要 network 能力）' },
   { prop: 'ctx.email', desc: '邮件发送（需要 email:send 能力）' },
-  { prop: 'ctx.content', desc: '内容读取访问（需要 read:content 能力）' },
+  { prop: 'ctx.content', desc: '内容读取访问（需要 content:read 能力）' },
 ]
 </script>

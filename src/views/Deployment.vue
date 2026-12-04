@@ -63,7 +63,7 @@
 
     <!-- Node.js -->
     <section class="px-4 sm:px-6 lg:px-8 py-14 max-w-[1400px] mx-auto">
-      <SectionHeading eyebrow="Node.js" title="部署到 Node.js" description="EmDash 可运行在任何 Node.js 22+ 托管平台上。" v-reveal="0" />
+      <SectionHeading eyebrow="Node.js" title="部署到 Node.js" description="EmDash 可运行在任何 Node.js 22.23.4+ 托管平台上。" v-reveal="0" />
 
       <div class="space-y-5">
         <div v-reveal="1">
@@ -86,7 +86,13 @@
         </div>
         <div v-reveal="4">
           <h3 class="font-display font-bold text-sm mb-2 flex items-center gap-2">
-            <span class="font-mono text-xs text-[var(--color-brand)]">04</span> 健康检查
+            <span class="font-mono text-xs text-[var(--color-brand)]">04</span> 插件沙箱（workerd）
+          </h3>
+          <TerminalWindow title="Terminal" lang="bash" :code="workerdCode" />
+        </div>
+        <div v-reveal="5">
+          <h3 class="font-display font-bold text-sm mb-2 flex items-center gap-2">
+            <span class="font-mono text-xs text-[var(--color-brand)]">05</span> 健康检查
           </h3>
           <TerminalWindow title="src/pages/health.ts" lang="typescript" :code="healthCode" />
         </div>
@@ -154,7 +160,7 @@
     <!-- Database Options -->
     <section class="px-4 sm:px-6 lg:px-8 py-14 max-w-[1400px] mx-auto">
       <SectionHeading eyebrow="数据库" title="数据库选项" description="SQL 查询通过 Kysely 构建，可与多种数据库协同工作。" v-reveal="0" />
-      <div class="grid grid-cols-2 md:grid-cols-4 gap-3">
+      <div class="grid grid-cols-2 md:grid-cols-3 gap-3">
         <SpotlightCard v-for="(db, i) in databases" :key="db.name" v-reveal="i">
           <div class="flex items-center gap-2 mb-2.5">
             <div class="w-1.5 h-1.5 rounded-full" :style="{ background: db.color }"></div>
@@ -175,7 +181,7 @@
             <p class="text-[var(--color-text-secondary)] text-sm">了解 CLI 命令、配置选项、字段类型、钩子和 REST API。</p>
           </div>
           <router-link to="/reference" class="inline-flex items-center gap-2 px-4 py-2 rounded-md text-[13px] font-semibold" style="background: var(--color-accent); color: var(--color-base);">
-            API 参考 →
+            API 参考
           </router-link>
         </div>
       </div>
@@ -190,30 +196,43 @@ import SectionHeading from '@/components/SectionHeading.vue'
 import EmDashDivider from '@/components/EmDashDivider.vue'
 
 const wranglerCode = `{
+  "$schema": "node_modules/wrangler/config-schema.json",
   "name": "my-emdash-site",
-  "compatibility_date": "2025-01-15",
+  "main": "./src/worker.ts",
+  "compatibility_date": "2026-02-24",
   "compatibility_flags": ["nodejs_compat"],
   "d1_databases": [
-    { "binding": "DB", "database_name": "emdash-db" }
+    { "binding": "DB", "database_name": "my-emdash-site" }
   ],
   "r2_buckets": [
-    { "binding": "MEDIA", "bucket_name": "emdash-media" }
-  ]
+    { "binding": "MEDIA", "bucket_name": "my-emdash-media" }
+  ],
+  "durable_objects": {
+    "bindings": [{ "name": "EMDASH_ROOMS", "class_name": "EmDashRoom" }]
+  },
+  "exports": {
+    "EmDashRoom": { "type": "durable-object", "storage": "sqlite" }
+  },
+  "worker_loaders": [{ "binding": "LOADER" }],
+  "triggers": { "crons": ["* * * * *"] }
 }`
 
 const cfConfigCode = [
   'imp' + 'ort { defineConfig } from "astro/config";',
   'imp' + 'ort cloudflare from "@astrojs/cloudflare";',
+  'imp' + 'ort react from "@astrojs/react";',
   'imp' + 'ort emdash from "emdash/astro";',
-  'imp' + 'ort { d1, r2 } from "@emdash-cms/cloudflare";',
+  'imp' + 'ort { d1, r2, sandbox } from "@emdash-cms/cloudflare";',
   '',
   'export default defineConfig({',
   '  output: "server",',
   '  adapter: cloudflare(),',
   '  integrations: [',
+  '    react(), // 后台面板是 React 应用',
   '    emdash({',
   '      database: d1({ binding: "DB" }),',
   '      storage: r2({ binding: "MEDIA" }),',
+  '      sandboxRunner: sandbox(),',
   '    }),',
   '  ],',
   '});',
@@ -225,20 +244,19 @@ wrangler deploy
 # 站点现在上线于
 # https://my-emdash-site.<your-subdomain>.workers.dev`
 
-const cronCode = `{
-  "triggers": {
-    "crons": ["* * * * *"]
-  }
-}
-
-// src/worker.ts
-export { default, PluginBridge } from "@emdash-cms/cloudflare/worker";`
+const cronCode = `// src/worker.ts
+export {
+  EmDashWorker as default,
+  EmDashRoom,
+  EmDashRoomSite,
+  PluginBridge,
+} from "@emdash-cms/cloudflare/worker";`
 
 const cfAdvanced = [
-  { title: '读取副本', desc: '启用 D1 读取复制，将读取查询路由到附近的副本。', color: 'var(--color-brand)' },
-  { title: '对象缓存', desc: '在 KV 中缓存内容和配置查询结果。', color: 'var(--color-accent)' },
-  { title: '自定义域名', desc: '在 Cloudflare 控制台添加自定义域名。', color: 'var(--color-violet)' },
-  { title: '公开 R2', desc: '直接从 R2 提供媒体，提升性能。', color: 'var(--color-sky)' },
+  { title: '对象缓存', desc: '在 KV 中缓存内容和配置查询结果。', color: 'var(--color-brand)' },
+  { title: '公开 R2', desc: '直接从 R2 提供媒体，提升性能。', color: 'var(--color-accent)' },
+  { title: '图片转换', desc: '通过 Cloudflare Images 在 Worker 内缩放与转码。', color: 'var(--color-violet)' },
+  { title: 'Workers Cache', desc: '在边缘缓存整页响应，降低数据库读取。', color: 'var(--color-sky)' },
 ]
 
 const nodeConfigCode = [
@@ -293,6 +311,12 @@ const healthCode = [
   '};',
 ].join('\n')
 
+const workerdCode = `# 安装 workerd 沙箱运行器（用于 sandboxed 插件）
+npm install @emdash-cms/sandbox-workerd workerd
+
+# astro.config.mjs
+# sandboxRunner: "@emdash-cms/sandbox-workerd/sandbox"`
+
 const encKeyCode = `# 生成加密密钥
 npx emdash secrets generate
 
@@ -306,20 +330,24 @@ const optionalVars = [
 ]
 
 const dbVars = [
+  { name: 'EMDASH_SITE_URL', desc: '公开站点 origin', example: 'https://example.com' },
   { name: 'DATABASE_PATH', desc: 'SQLite 数据库路径', example: '/data/emdash.db' },
   { name: 'HOST', desc: '服务器主机', example: '0.0.0.0' },
   { name: 'PORT', desc: '服务器端口', example: '4321' },
-  { name: 'S3_ENDPOINT', desc: 'S3 端点 URL', example: 'https://xxx.r2.dev' },
+  { name: 'S3_ENDPOINT', desc: 'S3 端点 URL', example: 'https://xxx.r2.cloudflarestorage.com' },
   { name: 'S3_BUCKET', desc: 'S3 存储桶名称', example: 'my-media-bucket' },
   { name: 'S3_ACCESS_KEY_ID', desc: 'S3 访问密钥', example: 'AKIA...' },
   { name: 'S3_SECRET_ACCESS_KEY', desc: 'S3 秘密密钥', example: '...' },
+  { name: 'S3_REGION', desc: 'S3 区域', example: 'auto' },
   { name: 'S3_PUBLIC_URL', desc: '媒体公开 URL', example: 'https://cdn.example.com' },
 ]
 
 const databases = [
   { name: 'SQLite', desc: '本地开发首选', adapter: 'sqlite({ url })', color: '#4ecca2' },
-  { name: 'Cloudflare D1', desc: '边缘 SQLite，自动复制', adapter: 'd1({ binding })', color: '#d4a843' },
+  { name: 'Cloudflare D1', desc: '边缘 SQLite', adapter: 'd1({ binding })', color: '#d4a843' },
   { name: 'libSQL / Turso', desc: '远程 SQLite，全球低延迟', adapter: 'libsql({ url, authToken })', color: '#9d8bc4' },
   { name: 'PostgreSQL', desc: '生产级关系数据库', adapter: 'postgres({ connectionString })', color: '#e8826b' },
+  { name: 'Cloudflare Hyperdrive', desc: '从 Worker 加速 PostgreSQL', adapter: 'hyperdrive({ binding })', color: '#5ba3d4' },
+  { name: 'Durable Objects', desc: 'D1 之上的会话一致性', adapter: 'durableObjects({ binding })', color: '#78cca2' },
 ]
 </script>

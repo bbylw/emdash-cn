@@ -1,11 +1,8 @@
 # EmDash
 
-一个基于 [Astro](https://astro.build/) 和 [Cloudflare](https://www.cloudflare.com/) 构建的全栈 TypeScript CMS。EmDash 吸取了让 WordPress 立于不败之地的核心理念——可扩展性、后台管理体验、插件生态——并把这些理念重新构建在 serverless、类型安全的基础之上。插件运行在沙箱化的 Worker 隔离环境中，从而解决了 WordPress 插件架构固有的安全难题。
+一个基于 [Astro](https://astro.build/) 构建的全栈 TypeScript CMS。EmDash 吸取了让 WordPress 立于不败之地的核心理念——可扩展性、后台管理体验、插件生态——并把这些理念重新构建在 serverless、类型安全的基础之上。插件运行在沙箱化的 Worker 隔离环境中，从而解决了 WordPress 插件架构固有的安全难题。
 
 ## 快速开始
-
-> [!IMPORTANT]
-> EmDash 依赖 Dynamic Workers 来运行安全的沙箱化插件。Dynamic Workers 目前仅在付费账户中可用。请[升级你的账户](https://www.cloudflare.com/plans/developer-platform/)（最低 $5/月），或将 `wrangler.jsonc` 配置文件中的 `worker_loaders` 代码块注释掉以禁用插件。
 
 ```bash
 npm create emdash@latest
@@ -44,12 +41,12 @@ EmDash 内置三款入门模板：
 
 <a href="https://github.com/emdash-cms/emdash/tree/main/assets/templates/marketing/latest"><img src="https://raw.githubusercontent.com/emdash-cms/emdash/main/assets/templates/marketing/latest/homepage-light-desktop.jpg" alt="Marketing template" width="100%"></a>
 
-专注转化的着陆页，带有定价与联系表单。
+以照片为主、由模块化区块搭建的着陆页。
 
-- 带行动号召（CTA）的主视觉
-- 功能网格
-- 定价卡片
-- 常见问题与联系表单
+- 带照片与行动号召（CTA）的主视觉
+- Logo 墙、功能与数据区块
+- 文本与照片区块
+- 定价、常见问题与结尾 CTA
 - 深色 / 浅色模式
 
 </td>
@@ -76,13 +73,13 @@ EmDash 内置三款入门模板：
 
 **WordPress 是为另一个时代而生的。** 如今运行 WordPress，意味着要在 JavaScript 之外同时管理 PHP、层层叠加缓存才能获得勉强可接受的性性能，还要时刻警惕[96% 的 WordPress 安全漏洞来自插件](https://patchstack.com/whitepaper/state-of-wordpress-security-in-2024/)。EmDash 就是一句话：如果用今天的工具从零开始，WordPress 会长成什么样子。
 
-**沙箱化插件。** WordPress 插件对数据库、文件系统和用户数据拥有完全访问权限。一个存在漏洞的插件就可能让整个站点沦陷。EmDash 插件通过 Dynamic Worker Loaders 运行在隔离的 [Worker 沙箱](https://developers.cloudflare.com/workers/runtime-apis/bindings/worker-loader/) 中，每个插件都带有声明式的能力清单。一个请求了 `read:content` 和 `email:send` 的插件，就只能做这两件事，仅此而已。
+**沙箱化插件。** WordPress 插件对数据库、文件系统和用户数据拥有完全访问权限。一个存在漏洞的插件就可能让整个站点沦陷。EmDash 插件通过 Dynamic Worker Loaders 运行在隔离的 [Worker 沙箱](https://developers.cloudflare.com/workers/runtime-apis/bindings/worker-loader/) 中，每个插件都带有声明式的能力清单。一个请求了 `content:read` 和 `email:send` 的插件，就只能做这两件事，仅此而已。
 
 ```typescript
 export default () =>
 	definePlugin({
 		id: "notify-on-publish",
-		capabilities: ["read:content", "email:send"],
+		capabilities: ["content:read", "email:send"],
 		hooks: {
 			"content:afterSave": async (event, ctx) => {
 				if (event.content.status !== "published") return;
@@ -97,7 +94,7 @@ export default () =>
 
 **结构化内容，而非序列化的 HTML。** WordPress 将富文本以 HTML 形式存储，并将元数据嵌入注释中——把你的内容与它的 DOM 表现形式死死绑定。EmDash 使用 [Portable Text](https://www.portabletext.org/)，这是一种将内容与呈现解耦的结构化 JSON 格式。你的内容无需解析 HTML，即可渲染为网页、移动应用、邮件或 API 响应。
 
-**为 Agent 而生。** EmDash 内置用于构建插件与主题的 Agent 技能，提供让 Agent 以编程方式管理内容与 Schema 的 CLI，并附带一个内置的 [MCP server](https://modelcontextprotocol.io/)，使 Claude、ChatGPT 等 AI 工具能够直接与你的站点交互。
+**为 Agent 而生。** EmDash 发布 [Agent 技能](https://docs.emdashcms.com/agent-skills)，让编码助手学会它的 API；同时提供让 Agent 以编程方式管理内容与 Schema 的 CLI，并附带一个内置的 [MCP server](https://modelcontextprotocol.io/)，使 Claude、ChatGPT 等 AI 工具能够直接与你的站点交互。
 
 **随处可运行。** EmDash 在每一层都使用可移植的抽象——SQL 用 Kysely，存储用 S3 API——这些抽象可与 SQLite、D1、Turso、PostgreSQL、R2、AWS S3 或本地文件协同工作。它在 Cloudflare 上表现最佳，但并不被其锁定。
 
@@ -140,9 +137,9 @@ const { entries: posts } = await getEmDashCollection("posts");
 
 **认证** —— 以 Passkey（WebAuthn）为主，并提供 OAuth 与魔法链接作为 fallback。基于角色的访问控制：管理员、编辑、作者、贡献者。
 
-**插件** —— `definePlugin()` API，带有生命周期钩子、KV 存储、设置项、后台页面、仪表盘小组件、自定义块类型以及 API 路由。在 Cloudflare 上通过 Dynamic Worker Loaders 实现沙箱化执行。
+**插件** —— `definePlugin()` API，带有生命周期钩子、KV 存储、设置项、后台页面、仪表盘小组件、自定义块类型以及 API 路由。在 Cloudflare 上通过 Dynamic Worker Loaders 实现沙箱化执行，在 Node.js 上则通过 `workerd` 子进程实现沙箱化执行。
 
-**Agent** —— 用于 AI 辅助插件与主题开发的技能文件。用于以编程方式管理站点的 CLI。内置 MCP server，实现直接的 AI 工具集成。
+**Agent** —— 用于 AI 辅助站点、插件与主题开发的 [Agent 技能](https://github.com/emdash-cms/skills)。用于以编程方式管理站点的 CLI。内置 MCP server，实现直接的 AI 工具集成。
 
 **WordPress 迁移** —— 可从 WXR 导出文件、WordPress REST API 或 WordPress.com 导入文章、页面、媒体与分类法。Agent 技能可协助移植插件与主题。
 
@@ -153,11 +150,13 @@ const { entries: posts } = await getEmDashCollection("posts");
 | 数据库   | D1                          | SQLite、Turso/libSQL、PostgreSQL                  |
 | 存储     | R2                          | AWS S3、任意兼容 S3 的服务、本地文件系统          |
 | 会话     | KV                          | Redis、基于文件                                   |
-| 插件     | Worker 隔离环境（沙箱化）   | 进程内（安全模式）                               |
+| 插件     | Worker 隔离环境（沙箱化）   | `workerd` 子进程（沙箱化）                       |
 
 ## 当前状态
 
-EmDash 目前处于 **Beta 预览** 阶段。我们欢迎任何形式的贡献、反馈、插件、主题与想法。
+EmDash 已**稳定**，可用于生产环境。核心包（`emdash`、`create-emdash`，以及 `@emdash-cms` 的 admin、auth、blocks 和 Cloudflare 包）遵循[语义化版本](https://semver.org/)：破坏性变更只出现在大版本中，并在变更日志中注明。第一方插件与插件工具仍处于 `0.x`，可能在次版本之间发生变化。
+
+我们欢迎任何形式的贡献、反馈、插件、主题与想法。
 
 ```bash
 npm create emdash@latest
@@ -175,10 +174,9 @@ pnpm install
 pnpm build
 ```
 
-运行演示（Node.js + SQLite，无需 Cloudflare 账户）：
+运行主要开发演示（`demos/simple/`；Node.js + SQLite，无需 Cloudflare 账户）：
 
 ```bash
-pnpm --filter emdash-demo seed
 pnpm --filter emdash-demo dev
 ```
 

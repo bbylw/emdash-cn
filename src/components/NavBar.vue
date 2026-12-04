@@ -13,12 +13,12 @@
         </router-link>
 
         <!-- Desktop nav -->
-        <nav class="hidden md:flex items-center gap-0.5">
+        <nav class="hidden md:flex items-center gap-0">
           <router-link
             v-for="item in navItems"
             :key="item.path"
             :to="item.path"
-            class="px-3 py-1.5 text-[13px] font-medium rounded-md transition-colors duration-200"
+            class="px-2 lg:px-3 py-1.5 text-[13px] font-medium rounded-md transition-colors duration-200"
             :class="isActive(item.path) ? 'text-[var(--color-accent)]' : 'text-[var(--color-text-secondary)] hover:text-[var(--color-text-primary)]'"
           >
             {{ item.label }}
@@ -90,6 +90,7 @@ const navItems = [
   { path: '/', label: '首页' },
   { path: '/introduction', label: '介绍' },
   { path: '/getting-started', label: '快速开始' },
+  { path: '/docs', label: '文档' },
   { path: '/concepts', label: '核心概念' },
   { path: '/plugins', label: '插件系统' },
   { path: '/deployment', label: '部署指南' },
