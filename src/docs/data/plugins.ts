@@ -327,6 +327,8 @@ export default defineConfig({
               '选择是否导入菜单，导出插件路径还可以选择站点标题、标语、Logo、图标和 SEO 值。',
               '开始导入后，EmDash 会先创建缺失的兼容集合和字段，再创建条目。',
               '若发现附件，运行媒体步骤，下载源文件、写入已配置存储并重写匹配的内容 URL。',
+              'WXR 上传上限为 256 MiB，配置不可更改，超出返回 `413 PAYLOAD_TOO_LARGE`；更大站点应使用 EmDash Exporter 插件。读取 WXR 约占文件大小三倍内存，Cloudflare Worker 只有 128 MB，因此在 Workers 上导出超过约 30 MB 时应使用 Exporter。',
+              '每个附件不能超过 `maxUploadSize`（默认 50 MB）；超限附件停止下载并在媒体错误列表中显示“File exceeds the upload size limit”。可在 EmDash 集成选项中提高 `maxUploadSize`，部署后重新运行媒体步骤。',
             ],
           },
           {
@@ -774,6 +776,12 @@ emdash-plugin info plugins.emdashcms.com audit-log --version 0.2.2 --watch`,
           },
           {
             type: 'note',
+            tone: 'info',
+            title: '事件载荷变化',
+            text: '`content:beforeSave` 返回字符串 `slug` 可以修改条目 slug；`status` 等非字段键会被忽略，发布请调用 `ctx.content.publish()`。`content:beforeDelete`、`content:afterDelete`、`content:afterPublish`、`content:afterUnpublish`、`content:afterRestore`、`content:afterSchedule`、`content:afterUnschedule` 与 `media:afterUpload` 的事件新增可选 `actor`（含 `id`、数字 `role` 与可选 `source`），已认证操作包含，内部/系统操作省略。沙箱插件的 `ctx.content.delete()` 会运行 `content:beforeDelete`，但不会运行 `content:afterDelete`。公共页面钩子组件建议从 `emdash/ui/hooks` 导入。',
+          },
+          {
+            type: 'note',
             tone: 'warn',
             title: '缺少能力会静默跳过',
             text: '未声明的能力不是安装错误，插件仍会安装并激活，其他钩子照常运行，只有被门控的钩子被丢弃。注册日志会提示插件声明了某钩子却缺少对应能力，排查时先看服务端日志。',
@@ -836,12 +844,36 @@ export default plugin;`,
             type: 'table',
             headers: ['配置', '行为'],
             rows: [
-              ['默认', 'POST、PUT、PATCH 解析 JSON；GET、HEAD、DELETE 解析查询参数'],
+              ['默认', 'POST、PUT、PATCH 解析 JSON；GET、HEAD、DELETE 解析查询参数；未声明请求体的 JSON 请求最多 100 MiB，超出返回 `413 INVALID_PLUGIN_REQUEST`'],
               ['request.body', '可设为 none、json、text、bytes 或 form-data'],
               ['默认上限', '1 MiB，可通过 maxBytes 提高到最多 8 MiB'],
               ['JSON 返回', '自动包装为 { success: true, data: ... }'],
               ['response: "raw"', '使用 pluginResponse() 返回未包装的文本或字节'],
             ],
+          },
+          { type: 'h2', text: 'Webhook 签名验证' },
+          {
+            type: 'p',
+            text: '支付和集成 Webhook 通常需要对精确的请求字节验证 HMAC。新路由应声明请求体，并在 `ctx.input` 上验证，而不是重新读取 `ctx.request`：',
+          },
+          {
+            type: 'code',
+            lang: 'typescript',
+            title: 'src/plugin.ts',
+            code: `webhook: pluginRoute({
+  methods: ["POST"],
+  public: true,
+  request: { body: "text", maxBytes: 8 * 1024 * 1024, headers: ["stripe-signature"] },
+  handler: async (routeCtx) => {
+    const raw = routeCtx.input; // string，直接用它验证 HMAC，然后按需 JSON.parse
+    // ...
+  },
+}),`,
+          },
+          {
+            type: 'note',
+            tone: 'warn',
+            text: '提供方对原始字节签名时使用 `body: "bytes"`。未声明的路由默认把 JSON 解析进 `ctx.input`，原始流已被消费，`ctx.request.text()` 等读取会失败，因此不要用未声明的 JSON 路由做新的 Webhook HMAC 校验。原生插件路由需用 `definePluginRoute()` 声明 `request.body`。',
           },
           {
             type: 'code',
@@ -855,6 +887,11 @@ export default plugin;`,
             type: 'note',
             tone: 'warn',
             text: '沙箱路由抛出异常时，EmDash 记录异常并返回 ROUTE_ERROR。异常消息可能出现在响应中，因此不要放入凭据、个人数据、内部路径或堆栈。',
+          },
+          {
+            type: 'note',
+            tone: 'info',
+            text: '路由的 `cacheControl` 只应用于没有登录用户的成功公开 `GET` 与 `HEAD` 响应，其余响应使用 `private, no-store`。',
           },
         ],
       },
@@ -925,6 +962,12 @@ ctx.log.info("Stored submission", { id: item?.formId });`,
               ['仅按 createdAt 排序', '"createdAt"'],
               ['同时按 status 与 formId 过滤', '["status", "formId"]'],
             ],
+          },
+          {
+            type: 'note',
+            tone: 'info',
+            title: '批量写入',
+            text: '在 Cloudflare 沙箱适配器上，`putMany()` 按输入顺序以最多 100 项为一块写入，每块是一个事务。某块失败时整个失败块回滚（包括其中较早的写入和修订变化），已完成块保留，后续块不再尝试；整个调用不是原子的。失败后应先读取已存值再决定重试哪些项；需要每项独立提交时请依次 `await put()`。',
           },
         ],
       },
@@ -1063,6 +1106,23 @@ const allSettings = await ctx.settings.list();`,
             type: 'note',
             text: '页面和小组件需要管理员当前语言时，可读取 routeCtx.ui 的 locale 与文本方向。清单中的标签仍是静态字符串，管理端语言与 ctx.site.locale 描述的内容默认语言彼此独立。',
           },
+          { type: 'h2', text: '为图片添加深色变体' },
+          {
+            type: 'code',
+            lang: 'typescript',
+            title: 'src/index.ts',
+            code: `import { elements } from "@emdash-cms/blocks";
+
+const logo = elements.mediaPicker("logo", "Logo", { darkActionId: "logo_dark" });`,
+          },
+          {
+            type: 'ul',
+            items: [
+              '原生插件 Portable Text 区块中的 `media_picker` 可设置 `darkActionId`（原始元素为 `dark_action_id`），编辑器会在主图下方显示 Add dark mode variant 按钮；`repeater` 中的 `media_picker` 同样适用。',
+              '主值仍保存在 `logo` 下，变体 URL 保存在 `dark_action_id` 指定的键下（如 `logo_dark`）；渲染时传 `<Image image={node.logo} darkVariant={node.logo_dark} />`。',
+              '`dark_action_id` 必须是非空字符串，不能与 `action_id`、同一区块或重复器中其他字段的 `action_id`/`dark_action_id` 或保留键（`url`、`id`、以 `_` 开头的键）重复，否则插件加载会抛错。移除主图会清除变体，替换主图则保留变体。',
+            ],
+          },
         ],
       },
       {
@@ -1116,6 +1176,12 @@ const allSettings = await ctx.settings.list();`,
               '无宿主绑定：插件看不到环境变量、文件系统或平台绑定。',
               '资源限制：Cloudflare runner 默认每次调用 50 ms CPU、30 个子请求、30 秒挂钟时间；Node.js workerd runner 只强制 30 秒挂钟时间。',
             ],
+          },
+          {
+            type: 'note',
+            tone: 'info',
+            title: '白名单条目格式',
+            text: '`allowedHosts` 的条目可以是主机名、IP 地址（IPv6 加方括号，如 `[2001:db8::1]`）、`*.` 前缀加主机名，或 `*`（允许所有主机）。包含协议、路径、端口或空白的条目不会匹配任何主机。`bylines:read` 现在也授予内容钩子事件中条目的 `byline` 与 `bylines` 字段。',
           },
           {
             type: 'note',
@@ -1447,6 +1513,7 @@ export default defineConfig({
               '命名导出 createPlugin 在 EmDash 初始化时运行，EmDash 按名称导入它并传入序列化后的 options。',
               '描述符与 definePlugin() 中的 id 和 version 必须一致；插件 ID 使用不带作用域的 kebab-case，以便占用单个路由路径段。',
               '原生描述符必须放在 plugins 中，EmDash 会拒绝 sandboxed 数组中的原生描述符。',
+              '原生插件路由若用于 Webhook，需用 `definePluginRoute()` 声明 `request.body`，并在 `ctx.input` 上验证 HMAC；未声明请求体的路由在填充 `ctx.input` 时已消费原始流，不适合原始字节签名校验。',
             ],
           },
           {
@@ -1624,6 +1691,7 @@ export const blockComponents = {
               'EmDash 内置组件优先级最低，其次是插件 blockComponents，最后由站点传给 <PortableText> 的组件覆盖。',
               '同一 type 键以后出现的条目为准，因此站点可以只替换 callout 的渲染组件而保留插件的编辑器定义。',
               '沙箱插件只能贡献声明式块定义，无法使用 componentsEntry，站点需要自行提供渲染组件或另装可信包。',
+              '块定义的 `fields` 设为空数组表示该块没有任何需要填写的内容，编辑器会直接插入而不弹出对话框。',
             ],
           },
         ],
@@ -1678,7 +1746,7 @@ export const blockComponents = {
             title: 'src/layouts/Base.astro',
             code: `---
 import { createPublicPageContext } from "emdash/page";
-import { EmDashBodyEnd, EmDashBodyStart, EmDashHead } from "emdash/ui";
+import { EmDashBodyEnd, EmDashBodyStart, EmDashHead } from "emdash/ui/hooks";
 
 const page = createPublicPageContext({
   Astro,
@@ -1952,6 +2020,7 @@ EMDASH_AI_SEARCH_NAMESPACE=default`,
               '部署后在管理端打开 AI Search，按向导选择要索引的内容源并选择 Build index。',
               '索引构建开始后搜索即可用，后续内容变化会自动更新索引。',
               'binding 选项默认 AI_SEARCH，instance 选项默认 emdash，命名空间在构建索引前选定。',
+              '在 Cloudflare Workers 上，AI Search 命名空间绑定在 `cloudflare.config.ts` 的 `worker.env` 中声明为 `AI_SEARCH: bindings.aiSearchNamespace({ namespace: "default" })`（`@astrojs/cloudflare` 14 在 `wrangler.jsonc` 中写 `ai_search_namespaces`）。',
             ],
           },
           {

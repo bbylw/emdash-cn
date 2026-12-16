@@ -292,17 +292,29 @@ const url = storageKey
           '删除媒体没有 Trash 且不可撤销，也不会改写内容引用；删除前检查 Used in 并更新仍在使用该地址的模板或数据。',
         ],
       },
+      { type: 'h2', text: '恢复被中断的用量修复' },
+      {
+        type: 'ul',
+        items: [
+          '批量修复失败、返回 `partial`，或在条目工作排空后覆盖状态仍为 `running` 时，让增量维护完成索引；媒体用量追踪必须已启用。',
+          '停止反复重试批量修复：新尝试会重置恢复等待，并可能让维护从第一个条目重新扫描。',
+          '保持 **Settings → Media usage tracking** 打开可推进维护；计划维护也能推进，在 Cloudflare 上需确认 Cron Trigger 与 scheduled 处理器已配置。',
+          '若修复中断后集合停在 `running`，从该集合最后一次批量修复开始时间起等待至少 15 分钟，维护即可接管并跨请求继续重建索引。',
+          '脚本恢复：拥有 `admin` 范围 token 的管理员可调用 `POST /_emdash/api/admin/media-usage/progress`（带 `Authorization: Bearer $EMDASH_TOKEN` 与 `X-EmDash-Request: 1`）。读取响应的 `data.nextRequestInMs`：`0` 立即继续，`30000` 等待 30 秒，`null` 停止；`data.progress.status: "ready"` 表示完成，`needs_attention` 需要排查。`GET` 同一路径只读进度，不推进。',
+          'Workers Free 的修复仍可能因 `MEDIA_USAGE_REPAIR_ERROR` 失败，调大 `limits.subrequests` 不是恢复手段。',
+        ],
+      },
     ],
   },
   {
     slug: 'dark-mode',
     title: '深色模式',
-    description: '遵循访客配色方案，为图片字段配置深色版本，并用 Image 组件输出对应图片。',
-    blocks: [
-      {
-        type: 'p',
-        text: '站点可以用两种方式决定明暗：跟随访客的系统偏好，或保存访客的显式选择。EmDash 组件通过 html 元素上的同一约定读取这两种信号，图片字段也可以为深色方案准备一张对应图片。',
-      },
+          description: '遵循访客配色方案，为图片字段、重复器、富文本和插件区块配置深色变体，并用 Image 与 PortableText 组件输出对应图片。',
+      blocks: [
+        {
+          type: 'p',
+          text: '站点可以用两种方式决定明暗：跟随访客的系统偏好，或保存访客的显式选择。EmDash 组件通过 html 元素上的同一约定读取这两种信号。图片可以在图片字段、重复器行、Portable Text 富文本和插件区块中携带深色模式变体，Image 与 PortableText 组件会显示与访客配色匹配的图片。',
+        },
       { type: 'h2', text: '主题约定' },
       {
         type: 'ul',
@@ -336,6 +348,11 @@ const url = storageKey
           '编辑条目时点击 Add dark mode variant，从媒体库选择深色对应图。',
           '变体保存在字段值的 darkVariant 中；移除主图会一并移除变体，替换主图则保留变体。',
           'Image 组件会自动输出两张 img，分别带 emdash-image--light 与 emdash-image--dark 类，并按访客配色显示，alt 与尺寸沿用主图。',
+          '重复器的 `image` 子字段也可以设置 `darkVariant`（直接放在子字段上，而不是 `options` 中），每行图片同样用 `<Image image={row.logo} />` 渲染。',
+          '`portableText` 字段可设置 `options.darkVariant: true`；编辑者在图片设置中点击 Add dark mode variant 选择变体，变体保存在图片节点的 `darkVariant` 中（自带 `asset` 与尺寸），与主图共享 alt、标题、链接、对齐和显示尺寸。`PortableText` 组件会自动处理两张图。',
+          '区块类型中的 `image`、`portableText` 字段以及重复器图片子字段也接受同样的设置。启用插槽属于兼容变更；关闭属于破坏性变更，需要新的区块类型版本。',
+          '插件 Portable Text 区块的 `media_picker` 可设置 `darkActionId`（原始元素为 `dark_action_id`）保存变体 URL，渲染时传 `<Image image={node.logo} darkVariant={node.logo_dark} />`。',
+          '之后关闭该选项只会在编辑器中隐藏插槽，已存储的变体仍会渲染；重新开启后可替换或移除变体。',
         ],
       },
       {
@@ -501,8 +518,10 @@ const author = post.references?.author.entries[0];
         type: 'ul',
         items: [
           '在 Menus 中点击 Create Menu，填写 name 与 label；模板查询 name，label 用于后台识别。',
-          'Add Content 用于关联已有条目，Add Custom Link 用于输入外部 URL 或站内根路径。',
-          '使用 Move up 与 Move down 调整顺序；编辑条目并选择 Parent 可创建嵌套。',
+          '点击 Add items 并选择来源：集合、分类法、列表页（如 All Posts）、自定义链接或标题（Heading）。可勾选多个条目、术语或列表页，自定义链接接受外部 URL 或站内根路径，标题没有 URL，用于分组其下的嵌套条目。',
+          '在 Link 中输入会搜索站点的条目、术语和列表页；点击 Add another link（或 Add another heading）可一次添加多个；切换来源时已勾选的项会保留，已在菜单中的条目标记为 In menu。',
+          '拖动行首手柄调整顺序和层级：向右拖动嵌套到上一行之下，向左拖动移出；每行的 ⋯ 菜单提供 Move up、Move down、Indent 和 Outdent，最多嵌套三层。',
+          '点击行进行编辑。Link 显示当前链接，点击 Change 可重新选择或输入 URL；如果输入的 URL 已指向某个条目、术语或列表页（包括通过重定向），Use the page 会改为关联该页面，避免页面 slug 或 URL 模式变化后链接失效。',
           '条目可设置 CSS classes，由模板决定这些类名的效果。',
           '多语言站点在菜单的 Translations 面板创建其他语言版本，每个版本可以有不同 label。',
         ],
@@ -556,13 +575,14 @@ function menuHref(url: string) {
           ['分类术语', '/{taxonomy}/{slug}，使用解析后的术语译文'],
           ['集合归档', '/{collection}/'],
           ['自定义链接', '编辑者输入的外部 URL 或站内根路径'],
+          ['标题（Heading）', '#'],
         ],
       },
       {
         type: 'note',
         tone: 'info',
         title: '解析规则',
-        text: 'getMenu() 在名称不存在时返回 null，并会省略没有任何已发布译文的条目，其子项也一并省略。菜单返回的 URL 不含 Astro 的语言前缀，需要用 getRelativeLocaleUrl() 为站内路径补上。当前页链接建议设置 aria-current="page"。需要菜单定义列表时使用 getMenus()。',
+        text: 'getMenu() 在名称不存在时返回 null，并会省略没有任何已发布译文的条目，其子项也一并省略。菜单返回的 URL 不含 Astro 的语言前缀，需要用 getRelativeLocaleUrl() 为站内路径补上。当前页链接建议设置 aria-current="page"。需要菜单定义列表时使用 getMenus()。多语言页面的布局预取会为菜单预取 `Astro.currentLocale` 的数据，传 `{ locale: Astro.currentLocale }` 可复用；分类法术语仍按需加载。',
       },
     ],
   },
@@ -613,7 +633,7 @@ import { WidgetArea } from "emdash/ui";
         type: 'note',
         tone: 'info',
         title: '样式与作用域',
-        text: 'WidgetArea 从 emdash/ui 导入，会按配置顺序获取区域，区域不存在或为空时不输出。包装器带 widget-area 与传入的 class，每个条目使用 widget、widget__title、widget__content 类。Astro 组件样式默认作用域化，要作用于区域内部标记时需使用 is:global 样式块。需要完全自定义标记时改用 getWidgetArea() 自行渲染。',
+        text: 'WidgetArea 从 emdash/ui 导入，会按配置顺序获取区域，区域不存在或为空时不输出。包装器带 widget-area 与传入的 class，每个条目使用 widget、widget__title、widget__content 类。可传入 `components` 自定义内容小组件中的 Portable Text 渲染（与 `<PortableText components={...}>` 相同，包括嵌套表格、Columns 和 Cover）；多段落引用块保留 EmDash 的段落渲染器，可用 `type.blockquoteGroup` 替换。菜单和组件小组件不受影响。Astro 组件样式默认作用域化，要作用于区域内部标记时需使用 is:global 样式块。需要完全自定义标记时改用 getWidgetArea() 自行渲染。',
       },
     ],
   },
@@ -801,7 +821,7 @@ const components = defineBlockComponents<PageLayoutBlock>({
         type: 'note',
         tone: 'warn',
         title: '版本变更',
-        text: '新增可选字段、增加默认值或放宽校验属于兼容改动，可沿用当前版本号，存储区块在下次写入时获得默认值。删除字段、改变类型、新增必填字段或收紧校验属于破坏性改动，需要创建非活动版本：先部署能同时处理旧版与新版的渲染器，再激活新版本，最后用 migrateBlocks: true 显式迁移并保留每个区块的 _key。区块定义不支持 reference、JSON、slug、嵌套 blocks、唯一性与自定义小组件。',
+        text: '新增可选字段、增加默认值或放宽校验属于兼容改动，可沿用当前版本号，存储区块在下次写入时获得默认值。删除字段、改变类型、新增必填字段或收紧校验属于破坏性改动，需要创建非活动版本：先部署能同时处理旧版与新版的渲染器，再激活新版本，最后用 migrateBlocks: true 显式迁移并保留每个区块的 _key。区块定义不支持 reference、JSON、slug、嵌套 blocks、唯一性与自定义小组件。区块内重复器的展示规则：子字段不超过三个且类型为 string、url、number、integer、select 或 image（最多一个图片，且该图片未设置 darkVariant）时显示为表格；设置了 darkVariant 的图片子字段会占满整行并在下方显示深色变体插槽。',
       },
     ],
   },
@@ -910,7 +930,7 @@ const section = await getSection("newsletter-signup");
         code: `---
 import { getSiteSettings } from "emdash";
 import { createPublicPageContext } from "emdash/page";
-import { EmDashHead } from "emdash/ui";
+import { EmDashHead } from "emdash/ui/hooks";
 
 const settings = await getSiteSettings();
 const siteTitle = settings.title ?? "My site";

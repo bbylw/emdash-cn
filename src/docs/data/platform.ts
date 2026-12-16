@@ -209,6 +209,26 @@ src/
   ]
 }`,
         },
+        { type: 'h2', text: '媒体引用与深色变体' },
+        {
+          type: 'ul',
+          items: [
+            '图片、文件字段、重复器图片子字段，以及 Portable Text（包括画廊）中的图片，只要媒体 ID 存在于源数据库，导出时都会写成 `$media` 引用。',
+            '要给图片写入深色模式变体，在图片值的 `$media` 旁增加 `darkVariant` 键，里面同样放一个 `$media` 引用；主图解析为 `null` 时变体一并丢弃，变体无法解析时保留主图并记录警告。',
+            '本地 `$media.file` 由 Astro 在开发服务器加载或生产构建时内联，安装向导在 Node.js 和 Cloudflare Workers 上都能导入；文件缺失或不安全路径会产生构建期警告。文件会增大服务器包体积，媒体较多时改用公开 URL。',
+            '程序化调用 `applySeed()` 可用 `mediaFiles` 提供按 `file` 路径索引的 base64 数据，优先于文件系统读取。',
+          ],
+        },
+        { type: 'h2', text: '校验与重定向' },
+        {
+          type: 'ul',
+          items: [
+            '`validateSeed()` 会按内容 API 的字段规则检查 seed 中声明集合的 `data`，包括必填、类型、范围、选项和未知字段。',
+            '`applySeed()` 在 `includeContent: true` 时会在写入前按生效的集合字段检查全部内容，字段校验失败会拒绝整个 seed；安装接口返回 HTTP 400 `INVALID_SEED`。',
+            '`emdash seed --validate` 不打开数据库，只检查声明的结构并要求完整条目；可用 `validateSeed(seed, { validateContent: false })` 只做结构校验。',
+            'seed 中的重定向规则与后台创建的重定向一样保留请求查询字符串；目标写成空查询（如 `/landing?`）可丢弃传入参数。',
+          ],
+        },
       ],
     },
     {
@@ -289,34 +309,58 @@ export const deploymentGroup: DocGroup = {
       blocks: [
         {
           type: 'p',
-          text: 'Cloudflare 模板已经包含 Worker 入口、命名的 D1 与 R2 绑定，以及用于协同编辑的 Durable Object 绑定。首次部署时，Wrangler 会按配置名称创建 D1 数据库和 R2 桶；如果站点必须复用已有的 PostgreSQL，则改用 Hyperdrive 适配器。',
+          text: 'Cloudflare 模板已经包含 Worker 入口、命名的 D1 与 R2 绑定，以及用于协同编辑的 Durable Object 绑定。首次部署时，Cloudflare CLI（`cf deploy`）会按配置名称创建 D1 数据库和 R2 桶；如果站点必须复用已有的 PostgreSQL，则改用 Hyperdrive 适配器。',
+        },
+        {
+          type: 'note',
+          text: '在 `@astrojs/cloudflare` 15 上使用 `cloudflare.config.ts` 与 Cloudflare CLI（`pnpm add -D cf@^1.1.0`，然后用 `pnpm exec cf auth login` 登录）。仍在使用 `@astrojs/cloudflare` 14 的项目继续使用 `wrangler.jsonc`、`pnpm wrangler login` 和 `pnpm wrangler deploy`。',
+          tone: 'info',
+          title: '适配器版本',
         },
         { type: 'h2', text: '配置绑定' },
         {
           type: 'code',
-          lang: 'jsonc',
-          title: 'wrangler.jsonc',
-          code: `{
-  "$schema": "node_modules/wrangler/config-schema.json",
-  "name": "my-emdash-site",
-  "main": "./src/worker.ts",
-  "compatibility_date": "2026-02-24",
-  "compatibility_flags": ["nodejs_compat"],
-  "d1_databases": [
-    { "binding": "DB", "database_name": "my-emdash-site" }
-  ],
-  "r2_buckets": [
-    { "binding": "MEDIA", "bucket_name": "my-emdash-media" }
-  ],
-  "durable_objects": {
-    "bindings": [{ "name": "EMDASH_ROOMS", "class_name": "EmDashRoom" }]
+          lang: 'ts',
+          title: 'cloudflare.config.ts',
+          code: `import { bindings, defineConfig, exports, triggers } from "cf/config";
+
+export default defineConfig({
+  worker: {
+    name: "my-emdash-site",
+    compatibilityDate: "2026-02-24",
+    compatibilityFlags: ["nodejs_compat"],
+    entrypoint: "./src/worker.ts",
+    triggers: [
+      triggers.scheduled({
+        schedule: "* * * * *",
+      }),
+    ],
+    env: {
+      DB: bindings.d1({
+        name: "my-emdash-site",
+      }),
+      MEDIA: bindings.r2({
+        name: "my-emdash-media",
+      }),
+      EMDASH_ROOMS: bindings.durableObject({
+        worker: "my-emdash-site",
+        exportName: "EmDashRoom",
+      }),
+      // 沙箱插件需要 Worker Loader（Workers Paid 计划），启用时取消注释：
+      // LOADER: bindings.workerLoader(),
+    },
+    exports: {
+      EmDashRoom: exports.durableObject({
+        storage: "sqlite",
+      }),
+    },
   },
-  "exports": {
-    "EmDashRoom": { "type": "durable-object", "storage": "sqlite" }
-  },
-  "worker_loaders": [{ "binding": "LOADER" }],
-  "triggers": { "crons": ["* * * * *"] }
-}`,
+});`,
+        },
+        {
+          type: 'note',
+          text: '`@astrojs/cloudflare` 14 项目在 `wrangler.jsonc` 中配置相同的绑定：`d1_databases`、`r2_buckets`、`durable_objects`、`exports`、`worker_loaders` 与 `triggers.crons`。',
+          tone: 'info',
         },
         { type: 'h2', text: '配置 EmDash' },
         {
@@ -358,10 +402,30 @@ export default defineConfig({
           type: 'ul',
           items: [
             '`DB`、`MEDIA` 和 `LOADER` 必须与 EmDash 适配器读取的绑定名一致，`EMDASH_ROOMS` 绑定协同编辑房间。',
-            '执行 `pnpm build` 和 `pnpm wrangler deploy`。默认 `auto` 迁移模式会在首个请求时应用待执行的核心迁移。',
+            '执行 `pnpm build` 和 `pnpm exec cf deploy --prebuilt`（`@astrojs/cloudflare` 14 使用 `pnpm wrangler deploy`）。默认 `auto` 迁移模式会在首个请求时应用待执行的核心迁移。',
             'Cron Trigger 负责定时发布、插件任务、备份和维护；`EmDashWorker` 作为默认导出还能清理 Workers Cache。',
             '启用沙箱插件时，`LOADER` 会让每个插件作为 Dynamic Worker 运行，需要 Workers Paid 计划。',
             '没有使用市场、注册表或沙箱插件时，可以省略 `sandboxRunner` 和 `LOADER` 绑定。',
+            '自定义域名写在 `cloudflare.config.ts` 的 `worker.domains` 中（Wrangler 14 使用 `routes` 的 `custom_domain`）。',
+            '密钥用 `pnpm exec cf workers secrets update <NAME>` 交互式写入（CI 中加 `--type secret_text` 并从标准输入传入；14 使用 `wrangler secret put`）。',
+          ],
+        },
+        { type: 'h2', text: '站点导入导出' },
+        {
+          type: 'ul',
+          items: [
+            '在 Cloudflare 上运行站点导入导出需要 Workers Paid 计划；Free 计划的 10 ms CPU 上限不足以完成媒体哈希等传输工作。',
+            '大型传输可在 `cloudflare.config.ts` 中把 `worker.limits.cpuMs` 提高到 300000，修改后需要重新部署。',
+            '导入重试或看似停滞时，用 `pnpm exec cf observability tail --worker my-emdash-site` 查看 Worker 日志并查找 `exceededCpu`。被平台终止的步骤无法释放租约，后续步骤最多等待 5 分钟；不要手动清除租约，应调整 CPU 限制并重新部署。',
+          ],
+        },
+        { type: 'h2', text: '预览与缓存' },
+        {
+          type: 'ul',
+          items: [
+            '`cloudflare.config.ts` 支持按模式选择预览绑定：`defineConfig(({ mode }) => ...)`，用 `pnpm exec astro build --mode preview && pnpm exec cf deploy --prebuilt --mode preview` 部署，预览密钥加 `--mode preview`。',
+            '在 EmDash 之外修改数据后，可从 **Settings > Cache**、`emdash cache invalidate` CLI 或 `POST /_emdash/api/settings/cache/invalidate` 手动刷新缓存；详见部署文档的路由缓存页面。',
+            '使用 Targeted Placement 时，在 `cloudflare.config.ts` 的 `worker`（或 `wrangler.jsonc` 顶层）设置 `placement`，使用 `mode: "targeted"` 和唯一的选择器（`region`、`host` 或 `hostname`），不要与 D1 读副本同时启用。',
           ],
         },
       ],
@@ -374,6 +438,12 @@ export default defineConfig({
         {
           type: 'p',
           text: '单台服务器最常见的选择是 SQLite 加本地存储。多个实例需要共享数据库时改用 PostgreSQL 或 libSQL；媒体需要独立于服务器磁盘时改用 S3 兼容存储。内置全文检索只在支持 FTS5 的 SQLite 系列数据库上可用，PostgreSQL 不支持。',
+        },
+        {
+          type: 'note',
+          text: '生产构建的安装向导必须先有公开来源地址：设置 `siteUrl` 或 `EMDASH_SITE_URL`，即使在 `localhost` 打开站点也一样；缺失时安装失败并返回 `SITE_URL_REQUIRED`。`astro dev` 在 `localhost` 不需要该变量。',
+          tone: 'warn',
+          title: '公开地址',
         },
         { type: 'h2', text: '配置站点' },
         {
@@ -425,6 +495,71 @@ EMDASH_SITE_URL=https://example.com node ./dist/server/entry.mjs`,
           tone: 'warn',
           title: '运行时环境',
         },
+        { type: 'h2', text: '健康检查与 Docker' },
+        {
+          type: 'ul',
+          items: [
+            'EmDash 提供 `GET /_emdash/api/health`，返回 `200` 以及产品名和 EmDash 版本号，可直接用于负载均衡健康检查。',
+            'Passkey 只适用于 `localhost` 或带主机名的 HTTPS，不能按 IP 地址使用。通过内网或 VPN 的 IP 访问服务器时，可用 HTTPS 域名，或用 SSH 端口转发并设置 `EMDASH_SITE_URL=http://localhost:4321`。',
+            'Docker 镜像建议使用 `node:22-slim` 并安装 `ca-certificates`：插件沙箱的 `workerd` 需要 glibc 2.35 及系统 CA 证书，Alpine（musl）上不会加载沙箱插件。',
+            '运行容器时加上 `--init` 或在 Compose 中设置 `init: true`，让 init 进程转发 `SIGTERM`，否则 `docker stop` 会等待 10 秒后强杀。',
+            '把构建生成的 `.emdash/` 目录复制进运行镜像，以便在容器内运行 `npx emdash migrate --check`。',
+          ],
+        },
+      ],
+    },
+    {
+      slug: 'deployment/deno',
+      title: 'Deno 兼容性',
+      description: '社区报告的 Deno 兼容路径、Astro 开发服务器的临时绕过方法，以及尚未测试的能力。',
+      blocks: [
+        {
+          type: 'p',
+          text: 'EmDash 的目标运行时是 Node.js 和 Cloudflare Workers，Deno 不是受支持的运行时。本页记录社区兼容性报告中的已验证路径和开发绕行方法。',
+        },
+        { type: 'h2', text: '已报告的兼容路径' },
+        {
+          type: 'ul',
+          items: [
+            '报告基于 macOS arm64 上的 Deno 2.9.6 / 2.9.8、EmDash 1.5.0、`@emdash-cms/cloudflare` 1.5.0 与 Astro 7.4.12，使用 Node 和 Cloudflare 博客模板。',
+            '可用 `deno install` 安装依赖并运行 EmDash CLI（包括 `emdash types`）；Node 适配器构建产物可用 `deno run -A dist/server/entry.mjs` 启动。',
+            '可使用 `@deno/astro-adapter` 0.6.0 构建并提供服务；Cloudflare 模板可以构建、`wrangler deploy --dry-run`，并在 `workerd` + D1 上本地开发（此时 Deno 仅作为工具宿主）。',
+            '内置 `sqlite()` 适配器使用 `node:sqlite`，报告中在 Deno 上可用（包括 WAL 模式）；sharp 与 libSQL 可作为 N-API 插件加载。这些是特定版本的观察结果，不是其他版本的保证。',
+          ],
+        },
+        { type: 'h2', text: 'Astro dev 返回 500' },
+        {
+          type: 'p',
+          text: '在 Deno 2.9.6 / 2.9.8 与 Vite 8.3.8 下，Node 模板的 `/`、`/posts` 等页面可能返回 500：`TypeError: Cannot resolve module "./Parser.js" from ".../htmlparser2/dist/index.js"`。这是 `sanitize-html` 依赖仅 ESM 的 `htmlparser2@12`，而 Vite 的 `module.registerHooks()` 触发了 Deno 的 `require(esm)` 相对导入问题。',
+        },
+        {
+          type: 'code',
+          lang: 'js',
+          title: 'no-hooks.mjs（仅本地开发绕行）',
+          code: `import Module from "node:module";
+
+Module.registerHooks = undefined;
+Module.register = undefined;`,
+        },
+        {
+          type: 'code',
+          lang: 'bash',
+          title: '带预加载启动 Astro',
+          code: `deno run -A --preload ./no-hooks.mjs npm:astro dev --ignore-lock`,
+        },
+        { type: 'note',
+          text: '预加载会为整个进程禁用 Node 模块自定义钩子，只能用于这个开发故障，不能作为生产配置。`-A` 会授予 Deno 全部权限，只在可信的本地项目中使用；`--ignore-lock` 是 Astro 开发服务器选项，会让服务器无法被 `astro dev stop/status/logs` 发现，用 Ctrl+C 停止。上游问题修复后应删除预加载文件和参数。',
+          tone: 'warn',
+          title: '仅限本地开发',
+        },
+        { type: 'h2', text: '类型检查与未测试路径' },
+        {
+          type: 'ul',
+          items: [
+            '在 Deno 上运行 `astro check` 时，应在站点的 `devDependencies` 中显式声明 `typescript`，不要依赖 npm 风格的依赖提升。',
+            '报告观察到构建更慢、服务端包更大，但未调查原因。沙箱插件、真实 passkey 注册、真实 D1/R2 部署以及 Deno Deploy 均未测试；需要这些能力时应使用受支持的 Node.js 或 Cloudflare 路径。',
+          ],
+        },
       ],
     },
     {
@@ -464,7 +599,8 @@ npx upgrade-emdash@latest`,
             '打开 `.emdash/UPGRADE.md`，核对过滤后的变更、新增核心迁移和项目自己的构建与迁移命令。',
             '如果工单列出新增迁移，或 `emdash migrate --status` 显示更早的待执行迁移，先创建可验证的恢复点。',
             '运行项目构建，然后在本地启动并打开 `/_emdash/admin`，确认首个请求能应用待执行迁移。',
-            '部署方式与普通变更相同：Cloudflare 使用 `pnpm wrangler deploy`，Node.js 用新构建重启服务进程。',
+            '部署方式与普通变更相同：Cloudflare（`@astrojs/cloudflare` 15）使用 `pnpm exec cf deploy --prebuilt`，14 使用 `pnpm wrangler deploy`；Node.js 用新构建重启服务进程。',
+            '媒体用量修复无法完成或覆盖状态停在 `running` 时，改用增量维护恢复，而不是反复重启批量修复；维护可在修复开始 15 分钟后接管被放弃的集合。',
           ],
         },
         {
@@ -492,8 +628,14 @@ npx upgrade-emdash@latest`,
           code: `pnpm build
 pnpm emdash migrate --status
 pnpm emdash migrate
-pnpm wrangler deploy
+pnpm exec cf deploy --prebuilt
 pnpm emdash migrate --check`,
+        },
+        {
+          type: 'note',
+          text: '`@astrojs/cloudflare` 15 项目可用 `--cloudflare-config cloudflare.config.ts`（配合 `--cloudflare-mode`，默认 `production`）指定 D1 目标；14 项目继续使用 `--wrangler-config` 和 `--wrangler-env`。CI 中 `emdash migrate` 使用带 D1 Edit 权限的 `CLOUDFLARE_API_TOKEN`，而 `cf deploy` 使用带 Workers Scripts Edit 权限的 `CLOUDFLARE_DEPLOY_TOKEN`。',
+          tone: 'info',
+          title: 'Cloudflare 配置',
         },
         { type: 'h2', text: '明确选择数据库目标' },
         {
@@ -503,7 +645,7 @@ pnpm emdash migrate --check`,
             ['SQLite', '数据库路径或 file: URL', '无', '--database <path>'],
             ['libSQL', '公开 URL', 'TURSO_AUTH_TOKEN', '配置 migrationAuthTokenEnv'],
             ['PostgreSQL', '连接变量名', 'DATABASE_URL', '--database-url-env <name>'],
-            ['Cloudflare D1', 'Wrangler 绑定名', 'CLOUDFLARE_API_TOKEN', '--d1、--account-id、--wrangler-config、--wrangler-env'],
+            ['Cloudflare D1', '绑定名', 'CLOUDFLARE_API_TOKEN', '--d1、--account-id、--cloudflare-config、--cloudflare-mode、--wrangler-config、--wrangler-env'],
             ['Hyperdrive', '主绑定与源站变量名', '绑定对应的直连源站变量', '配置 migrationConnectionStringEnv'],
           ],
         },
@@ -533,7 +675,7 @@ pnpm emdash migrate --wrangler-config wrangler.jsonc --wrangler-env production`,
       blocks: [
         {
           type: 'p',
-          text: 'EmDash 把集合、字段和分类法存储在数据库中，与内容放在一起。上线后修改这些结构应通过管理面板或直接对运行中实例执行 schema 命令；改 seed 文件再部署不会改动已有数据库。',
+          text: 'EmDash 把集合、字段和分类法存储在数据库中，与内容放在一起。上线后修改这些结构应通过管理面板或直接对运行中实例执行 schema 命令；改 seed 文件再部署不会改动已有数据库。做破坏性变更前，先在生产副本上演练；`@astrojs/cloudflare` 15 可在 `cloudflare.config.ts` 中配置 `preview` 模式，用 `pnpm exec astro build --mode preview && pnpm exec cf deploy --prebuilt --mode preview` 部署预览。',
         },
         { type: 'h2', text: '四类工作流' },
         {
@@ -541,7 +683,7 @@ pnpm emdash migrate --wrangler-config wrangler.jsonc --wrangler-env production`,
           headers: ['工作流', '改变什么', '执行方式'],
           rows: [
             ['内容编辑', '条目、媒体、设置', '管理面板或内容 API'],
-            ['代码部署', '模板、配置、EmDash 版本', '部署命令，可能同时迁移 EmDash 管理的表'],
+            ['代码部署', '模板、配置、EmDash 版本', '`cf deploy --prebuilt`（v14 用 `wrangler deploy`），可能同时迁移 EmDash 管理的表'],
             ['首次初始化', '从空数据库建立全部结构', '核心迁移、seed 与安装向导，首次启动时自动执行'],
             ['schema 演进', '集合、字段、分类法', '管理面板或对线上站点执行 `emdash schema`'],
           ],
@@ -623,6 +765,16 @@ const pgDatabase = hyperdrive({ binding: "HYPERDRIVE" });`,
           tone: 'warn',
           title: 'SQLite 与 D1 注意点',
         },
+        { type: 'h2', text: 'Cloudflare 绑定与 D1 会话' },
+        {
+          type: 'ul',
+          items: [
+            'D1、KV、R2、Hyperdrive 等绑定在 `cloudflare.config.ts` 的 `worker.env` 中声明，例如 `DB: bindings.d1({ name: "emdash-db" })`；14 项目在 `wrangler.jsonc` 中配置。',
+            '`coalesce: true` 会把同一请求的读取合并成一次 D1 批处理，并预加载站点设置、菜单和小工具区域；分类法词条改为按需加载。',
+            '`session: "auto"` 让匿名请求和冷启动初始化读取使用最近副本，已登录请求通过书签 cookie 获得读写一致性；若要求初始化状态来自主库，使用 `"primary-first"`。',
+            '沙箱插件现在通过站点配置的 `d1()`、`hyperdrive()` 或 `durableObjects()` 数据库访问数据，Hyperdrive 部署也可以使用沙箱插件。',
+          ],
+        },
       ],
     },
     {
@@ -632,7 +784,7 @@ const pgDatabase = hyperdrive({ binding: "HYPERDRIVE" });`,
       blocks: [
         {
           type: 'p',
-          text: 'Cloudflare Workers 使用 R2 绑定时不需要访问密钥，绑定本身提供运行时访问。Node.js 站点可以使用 S3 兼容存储获得签名上传能力，或者在只有单个可写持久卷时使用本地文件系统。',
+          text: 'Cloudflare Workers 使用 R2 绑定时不需要访问密钥，绑定本身提供运行时访问。在 `@astrojs/cloudflare` 15 上，R2 绑定在 `cloudflare.config.ts` 的 `worker.env` 中声明，例如 `MEDIA: bindings.r2({ name: "emdash-media" })`（14 的 `wrangler.jsonc` 用 `r2_buckets`）。Node.js 站点可以使用 S3 兼容存储获得签名上传能力，或者在只有单个可写持久卷时使用本地文件系统。',
         },
         { type: 'h2', text: '选项对比' },
         {
@@ -740,8 +892,12 @@ emdash({
         {
           type: 'note',
           text: '对象缓存覆盖内容查询、站点设置、导航菜单、小工具区域和分类法词条，不处理管理 API、媒体文件或完整 HTML 响应。在管理面板或 REST API 中创建、更新、发布、删除条目会自动失效对应缓存；在后台任务中直接写小工具表时，需要调用 `invalidateWidgetObjectCache()`。KV 的 `defaultTtl` 最低为 60 秒。',
+        },
+        {
+          type: 'note',
+          text: '在 EmDash 之外修改数据（直接 SQL 写入、迁移或外部同步脚本）后，可从 **Settings > Cache** 清空对象缓存，或执行 `npx emdash cache invalidate --url https://example.com --entry posts/hello-world`（或 `--all`），也可调用 `POST /_emdash/api/settings/cache/invalidate`。条目目标会清理集合、署名和分类法命名空间；`--all` 清空全部对象缓存命名空间；路径和标签目标不改变对象缓存。Cloudflare KV 绑定在 `cloudflare.config.ts` 的 `worker.env` 中用 `bindings.kv({ id })` 声明。从共享分类法缓存命名空间的旧版本升级时，应先完成全部实例部署再编辑分类法词条。',
           tone: 'info',
-          title: '缓存范围与失效',
+          title: '手动刷新与滚动升级',
         },
       ],
     },
@@ -791,7 +947,25 @@ export default defineConfig({
             '保存站点设置、菜单、分类法或小工具区域时，会失效对应的 `emdash:settings`、`emdash:menu:{name}` 等标签。',
             '在页面中把查询返回的 `cacheHint` 传给 `Astro.cache.set()`，可让页面精确响应条目和引用变化。',
             '`maxAge` 决定缓存最长保留时间，`swr` 允许在后台重新验证时继续提供旧响应；`all` 可作为人工清空全部页面的应急标签。',
+            '对已登录请求的响应以及设置或清除会话 cookie 的响应会加上 `Cache-Control: private, no-store`；媒体文件在编辑模式下仍可缓存。',
+            '重定向规则会保留请求查询字符串（除非目标自带查询或写成空查询）。使用 `memoryCache()` 时重定向不进入路由缓存；其他提供方必须在缓存键中区分完整查询字符串。',
           ],
+        },
+        { type: 'h2', text: '手动失效' },
+        {
+          type: 'ul',
+          items: [
+            'CLI：`npx emdash cache invalidate --url https://example.com --entry posts/hello-world`，可重复使用 `--entry`、`--path`、`--tag`，`--all` 清空全部；加 `--locale` 定位翻译条目。',
+            'REST：`POST /_emdash/api/settings/cache/invalidate`，需要管理员或带 `settings:manage`（包含条目目标时还需 `content:read`）的 API token；请求体可含 `entries`、`paths`、`tags`，或单独发送 `{"all": true}`。单次最多 100 个目标。',
+            '管理面板：**Settings > Cache** 提供“刷新全部页面”和“刷新单个路径”；只带条目 ID 或自定义标签的页面需要勾选同时刷新带 `all` 标签的页面。',
+            '被限流的图片清理可用 `npx emdash cache invalidate --tag emdash:media:<storageKey>` 重试；安全嵌套的存储键（如 `site/xxx.jpg`）会获得自动路由缓存，私有前缀 `backups/`、`transfers/` 除外。',
+          ],
+        },
+        {
+          type: 'note',
+          text: 'Cloudflare 每次部署内的清理请求有速率限制：每个条目或标签批次（最多 100 个标签）消耗一次请求，每个路径变体消耗一次请求，`--all` 按每批 100 个集合和页面框架标签计算；单次请求超过 10 个清理请求会以 `400 VALIDATION_ERROR` 失败。',
+          tone: 'warn',
+          title: '清理配额',
         },
         {
           type: 'note',
@@ -817,20 +991,29 @@ export default defineConfig({
           rows: [
             ['sandboxRunner', '`sandbox()` 来自 @emdash-cms/cloudflare', '"@emdash-cms/sandbox-workerd/sandbox"'],
             ['前置条件', 'Workers Paid 计划、`worker_loaders` 绑定、Worker 导出 `PluginBridge`', '安装 `workerd` 包'],
-            ['数据库访问', '直接使用 `DB` D1 绑定，与配置的适配器无关', '使用站点配置的数据库'],
+            ['数据库访问', '站点配置的 D1、Hyperdrive 或 Durable Objects SQL 数据库', '使用站点配置的数据库'],
             ['强制限制', 'CPU 时间、子请求数、墙钟时间', '墙钟时间'],
           ],
         },
         { type: 'h2', text: 'Cloudflare Dynamic Worker' },
         {
           type: 'code',
-          lang: 'jsonc',
-          title: 'wrangler.jsonc',
-          code: `{
-  "worker_loaders": [
-    { "binding": "LOADER" }
-  ]
-}`,
+          lang: 'ts',
+          title: 'cloudflare.config.ts',
+          code: `import { bindings, defineConfig } from "cf/config";
+
+export default defineConfig({
+  worker: {
+    env: {
+      LOADER: bindings.workerLoader(),
+    },
+  },
+});`,
+        },
+        {
+          type: 'note',
+          text: '`@astrojs/cloudflare` 14 项目在 `wrangler.jsonc` 中写 `"worker_loaders": [{ "binding": "LOADER" }]`。沙箱桥使用站点配置的 `d1()`、`hyperdrive()` 或 `durableObjects()` 数据库，因此 Hyperdrive 部署也支持沙箱插件。',
+          tone: 'info',
         },
         { type: 'h2', text: 'Node.js workerd' },
         {
@@ -845,6 +1028,12 @@ export default defineConfig({
           tone: 'warn',
           title: '资源限制',
         },
+        {
+          type: 'note',
+          text: 'Linux 上的 `workerd` 需要 glibc 2.35 或更高版本，不能在 Alpine 等 musl 镜像上运行；请使用 Debian 12+ 或 Ubuntu 22.04+ 基础镜像（如 `node:22-slim`）并安装 `ca-certificates`。若多个沙箱插件中有部分启动失败，Node.js 运行器会逐个单独启动以找出失败的插件，然后启动其余插件；失败的插件在重新安装、更新、启用、移除或重启服务器之前不会重试。',
+          tone: 'info',
+          title: '平台与启动失败',
+        },
       ],
     },
     {
@@ -854,7 +1043,7 @@ export default defineConfig({
       blocks: [
         {
           type: 'p',
-          text: 'Node.js 应把运行时密钥放在托管平台的 secret manager 中，让它们进入 `process.env`；Cloudflare 使用 `wrangler secret put`。不要把密钥写进 `astro.config.mjs`、`wrangler.jsonc` 或 `import.meta.env`，Vite 可能把构建期值嵌入服务端产物。',
+          text: 'Node.js 应把运行时密钥放在托管平台的 secret manager 中，让它们进入 `process.env`；Cloudflare（`@astrojs/cloudflare` 15）交互式执行 `pnpm exec cf workers secrets update <NAME>`（CI 中加 `--type secret_text` 并从标准输入传入；14 使用 `wrangler secret put`）。不要把密钥写进 `astro.config.mjs`、`cloudflare.config.ts`、`wrangler.jsonc` 或 `import.meta.env`，Vite 可能把构建期值嵌入服务端产物。',
         },
         { type: 'h2', text: '密钥清单' },
         {
@@ -878,7 +1067,13 @@ export default defineConfig({
           code: `npx emdash secrets generate
 # 输出形如 emdash_enc_v1_<43 个 base64url 字符>
 
-# Cloudflare
+# Cloudflare（@astrojs/cloudflare 15，交互式）
+pnpm exec cf workers secrets update EMDASH_ENCRYPTION_KEY
+
+# Cloudflare（@astrojs/cloudflare 15，非交互式 / CI）
+printf '%s' "$EMDASH_ENCRYPTION_KEY" | pnpm exec cf workers secrets update EMDASH_ENCRYPTION_KEY --type secret_text
+
+# Cloudflare（@astrojs/cloudflare 14）
 wrangler secret put EMDASH_ENCRYPTION_KEY`,
         },
         { type: 'h2', text: '自动生成与覆盖' },

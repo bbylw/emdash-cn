@@ -70,7 +70,7 @@ export const guidesSections2: DocSection[] = [
         headers: ['功能', '输出', '前提'],
         rows: [
           ['SEO 面板', '每个条目的标题、描述、图片、canonical 与 no-index', '集合开启 SEO'],
-          ['Head 元数据', 'description、robots、canonical、Open Graph、Twitter Card', '页面 head 渲染 <EmDashHead>'],
+          ['Head 元数据', 'description、robots、canonical、Open Graph、Twitter Card，以及 generator（默认 EmDash 主版本）', '页面 head 渲染 <EmDashHead>'],
           ['结构化数据', 'JSON-LD 的 BlogPosting 或 WebSite', '页面 head 渲染 <EmDashHead>'],
           ['Sitemap', '/sitemap.xml 与 /sitemap-{collection}.xml', '集合开启 SEO'],
           ['Staging', '全站 noindex', '向导创建的站点，且渲染 <EmDashHead>'],
@@ -106,7 +106,7 @@ export const guidesSections2: DocSection[] = [
         code: `---
 import { getEmDashEntry, getSeoMeta, getSiteSettings } from "emdash";
 import { createPublicPageContext } from "emdash/page";
-import { EmDashHead } from "emdash/ui";
+import { EmDashHead } from "emdash/ui/hooks";
 
 const { entry: post } = await getEmDashEntry("posts", Astro.params.slug);
 const settings = await getSiteSettings();
@@ -139,6 +139,19 @@ const page = createPublicPageContext({
           '/robots.txt 默认允许所有爬虫、禁止 /_emdash/ 并声明 sitemap；可在 Settings > SEO 中替换，也可用 src/pages/robots.txt.ts 覆盖路由。',
           '删除或改名已发布条目的 slug 时，EmDash 会自动创建 301 重定向并压缩重定向链；404 日志最多保留 10000 条路径。',
           'Sitemap 与 robots.txt 的绝对地址优先取 Site URL，其次取 siteUrl 配置或 EMDASH_SITE_URL 环境变量，最后回退到请求来源。',
+          '`<EmDashHead>` 会添加带 EmDash 主版本的 `generator` meta 标签（如 `EmDash 1`），可在配置中设置 `generator: false` 移除；插件无法替换或移除它，插件自己的 generator 标签会另起一个。',
+          '布局钩子 `EmDashHead`、`EmDashBodyStart`、`EmDashBodyEnd` 建议从 `emdash/ui/hooks` 导入，避免仅因布局而加载 Portable Text 样式；`emdash/ui` 仍保留兼容导出。',
+        ],
+      },
+      { type: 'h2', text: '重定向与 404 日志' },
+      {
+        type: 'ul',
+        items: [
+          '重定向规则匹配请求路径并忽略查询字符串；跳转会在目标片段前保留请求查询字符串（如 utm_source、gclid）。若目标自带查询字符串则以其为准，不合并请求参数。',
+          '要丢弃传入参数，把目标写成空查询：`/landing?`，带片段时为 `/landing?#details`。`410` / `451` 规则只返回状态码，不带跳转目标。',
+          '`/_emdash/*`、`/_image` 和 Astro server islands 路由（默认 `/_server-islands/[name]`）会跳过重定向匹配与 404 日志；带文件扩展名的路径只匹配精确规则，也不记入 404 日志。',
+          '配置 `base`（如 `/blog`）时，重定向源路径包含完整请求路径（含 base），目标按原样使用；自动 slug 变更重定向会包含 base，手动规则需要自行加上。升级不会重写已存规则，若旧自动规则缺少 base，请在 Redirects 中为源和目标都补上。',
+          '在配置中设置 `notFoundLog: false` 可关闭 404 日志（默认记录 Referer 与 User-Agent）；重定向和 gone 规则仍会匹配，已有日志保留。',
         ],
       },
       {
@@ -255,6 +268,12 @@ export default defineConfig({
         tone: 'warn',
         title: '站点地址与回调',
         text: '若配置了 siteUrl、EMDASH_SITE_URL 或 SITE_URL，务必从该主机名发起 OAuth 登录。提供方会跳回 siteUrl，从 www 前缀或 workers.dev 地址发起的登录可能以 OAuth session expired or invalid 失败。魔法链接为一次性，15 分钟内有效。',
+      },
+      {
+        type: 'note',
+        tone: 'info',
+        title: 'Microsoft 邮箱验证与 Cookie',
+        text: 'Microsoft 不验证其报告的邮箱地址，目录管理员可以修改它；只在信任所有可登录目录时设置 `emailVerified: true`。使用与已有 EmDash 用户邮箱匹配的账号登录也会把该用户的邮箱标记为已验证，因此 EmDash 会向其发送通知邮件。生产构建中 EmDash 会把会话 cookie 命名为 `__Host-astro-session`（只在 HTTPS 下生效，带 `Secure`、`Path=/` 且无 `Domain`），`astro dev` 下保持 Astro 默认名 `astro-session`；若 Astro 配置自定义了 `session.cookie` 的名称、`domain`、非 `/` 的 `path` 或 `secure: false`，则按配置保留。其他用于登录和安装流程、预览链接的 cookie 在 HTTPS 下也会加 `__Host-` 前缀。',
       },
     ],
   },
@@ -700,6 +719,8 @@ npx emdash site import site.emdash --url https://new.example.com \\
           '用审阅过的 plan digest 执行导入；媒体会在这一阶段写入目标存储，数据库记录随后分阶段写入。',
           '导入完成后重建搜索索引与缓存，并核对回执中的 verification 为 verified。',
           'seed 文件只用于初始化内容模型和示例内容，不含媒体和用户，不能替代站点包迁移。',
+          '每次 `advance` 调用按查询、字节数和耗时预算执行一个步骤：5 秒后停止启动新工作并保存进度；已运行的单元会先完成。这些预算不保证单个单元满足平台 CPU 限制，Cloudflare 上应使用 Workers Paid 并为传输配置 CPU 限制。',
+          '在 Cloudflare 上运行站点导入导出需要 Workers Paid 计划；可用 `worker.limits.cpuMs` 提高 CPU 限制。',
         ],
       },
       {

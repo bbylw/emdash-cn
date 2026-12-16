@@ -25,7 +25,7 @@
           <h3 class="font-display font-bold text-sm mb-2 flex items-center gap-2">
             <span class="font-mono text-xs text-[var(--color-accent)]">01</span> 配置 Bindings
           </h3>
-          <TerminalWindow title="wrangler.jsonc" lang="json" :code="wranglerCode" />
+          <TerminalWindow title="cloudflare.config.ts" lang="typescript" :code="wranglerCode" />
         </div>
         <div v-reveal="2">
           <h3 class="font-display font-bold text-sm mb-2 flex items-center gap-2">
@@ -43,7 +43,7 @@
           <h3 class="font-display font-bold text-sm mb-2 flex items-center gap-2">
             <span class="font-mono text-xs text-[var(--color-accent)]">04</span> 定时发布
           </h3>
-          <TerminalWindow title="wrangler.jsonc" lang="json" :code="cronCode" />
+          <TerminalWindow title="src/worker.ts" lang="typescript" :code="cronCode" />
         </div>
         <div v-reveal="5">
           <h3 class="font-display font-bold text-sm mb-2 flex items-center gap-2">
@@ -195,27 +195,31 @@ import SpotlightCard from '@/components/SpotlightCard.vue'
 import SectionHeading from '@/components/SectionHeading.vue'
 import EmDashDivider from '@/components/EmDashDivider.vue'
 
-const wranglerCode = `{
-  "$schema": "node_modules/wrangler/config-schema.json",
-  "name": "my-emdash-site",
-  "main": "./src/worker.ts",
-  "compatibility_date": "2026-02-24",
-  "compatibility_flags": ["nodejs_compat"],
-  "d1_databases": [
-    { "binding": "DB", "database_name": "my-emdash-site" }
-  ],
-  "r2_buckets": [
-    { "binding": "MEDIA", "bucket_name": "my-emdash-media" }
-  ],
-  "durable_objects": {
-    "bindings": [{ "name": "EMDASH_ROOMS", "class_name": "EmDashRoom" }]
+const wranglerCode = `import { bindings, defineConfig, exports, triggers } from "cf/config";
+
+export default defineConfig({
+  worker: {
+    name: "my-emdash-site",
+    compatibilityDate: "2026-02-24",
+    compatibilityFlags: ["nodejs_compat"],
+    entrypoint: "./src/worker.ts",
+    triggers: [
+      triggers.scheduled({ schedule: "* * * * *" }),
+    ],
+    env: {
+      DB: bindings.d1({ name: "my-emdash-site" }),
+      MEDIA: bindings.r2({ name: "my-emdash-media" }),
+      EMDASH_ROOMS: bindings.durableObject({
+        worker: "my-emdash-site",
+        exportName: "EmDashRoom",
+      }),
+      // LOADER: bindings.workerLoader(), // 沙箱插件，需 Workers Paid
+    },
+    exports: {
+      EmDashRoom: exports.durableObject({ storage: "sqlite" }),
+    },
   },
-  "exports": {
-    "EmDashRoom": { "type": "durable-object", "storage": "sqlite" }
-  },
-  "worker_loaders": [{ "binding": "LOADER" }],
-  "triggers": { "crons": ["* * * * *"] }
-}`
+});`
 
 const cfConfigCode = [
   'imp' + 'ort { defineConfig } from "astro/config";',
@@ -238,11 +242,14 @@ const cfConfigCode = [
   '});',
 ].join('\n')
 
-const cfDeployCode = `# 部署到 Cloudflare Workers
-wrangler deploy
+const cfDeployCode = `# 部署到 Cloudflare Workers（@astrojs/cloudflare 15）
+pnpm exec cf auth login
+pnpm build
+pnpm exec cf deploy --prebuilt
 
 # 站点现在上线于
-# https://my-emdash-site.<your-subdomain>.workers.dev`
+# https://my-emdash-site.<your-subdomain>.workers.dev
+# 14 及更早版本继续使用 wrangler.jsonc 与 wrangler deploy`
 
 const cronCode = `// src/worker.ts
 export {
@@ -283,29 +290,38 @@ const nodeConfigCode = [
 const nodeBuildCode = `# 构建项目
 npm run build
 
-# 启动服务器
-node ./dist/server/entry.mjs
+# 启动服务器（生产安装向导需要公开地址）
+EMDASH_SITE_URL=https://example.com node ./dist/server/entry.mjs
 
 # 服务器运行在 http://localhost:4321`
 
-const dockerCode = `FROM node:22-alpine AS builder
+const dockerCode = `FROM node:22-slim AS builder
 WORKDIR /app
 COPY package*.json ./
 RUN npm ci
 COPY . .
 RUN npm run build
 
-FROM node:22-alpine
+FROM node:22-slim
 WORKDIR /app
+RUN apt-get update \\
+  && apt-get install -y --no-install-recommends ca-certificates \\
+  && rm -rf /var/lib/apt/lists/*
 COPY --from=builder /app/dist ./dist
 COPY --from=builder /app/node_modules ./node_modules
+COPY --from=builder /app/package.json ./
+COPY --from=builder /app/.emdash ./.emdash
 RUN mkdir -p data
 ENV HOST=0.0.0.0
 ENV PORT=4321
 EXPOSE 4321
-CMD ["node", "./dist/server/entry.mjs"]`
+CMD ["node", "./dist/server/entry.mjs"]
+
+# 运行：docker run --init -e EMDASH_SITE_URL=https://example.com -p 4321:4321 ...`
 
 const healthCode = [
+  '// EmDash 已内置健康检查：GET /_emdash/api/health',
+  '// 返回 200 以及产品名和 EmDash 版本号',
   'export const GET = () => {',
   '  return new Response("OK", { status: 200 });',
   '};',
@@ -321,7 +337,10 @@ const encKeyCode = `# 生成加密密钥
 npx emdash secrets generate
 
 # 添加到环境变量
-EMDASH_ENCRYPTION_KEY=emdash_enc_v1_...`
+EMDASH_ENCRYPTION_KEY=emdash_enc_v1_...
+
+# Cloudflare（@astrojs/cloudflare 15）
+pnpm exec cf workers secrets update EMDASH_ENCRYPTION_KEY`
 
 const optionalVars = [
   { name: 'EMDASH_PREVIEW_SECRET', desc: '覆盖预览 HMAC 密钥' },
